@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import {
   BarChart,
   Bar,
@@ -10,32 +10,47 @@ import {
   ResponsiveContainer,
   CartesianGrid,
 } from 'recharts'
-import { BarChart3, TrendingUp, Sparkles } from 'lucide-react'
-
-const SIX_MONTH_DATA = [
-  { month: 'June', Income: 85000, Expenses: 42000 },
-  { month: 'July', Income: 92000, Expenses: 45000 },
-  { month: 'August', Income: 98000, Expenses: 51000 },
-  { month: 'September', Income: 105000, Expenses: 48000 },
-  { month: 'October', Income: 112000, Expenses: 52000 },
-  { month: 'November', Income: 120000, Expenses: 48250 },
-]
+import { BarChart3 } from 'lucide-react'
+import { useFinance } from '../../context'
 
 export const IncomeExpenseChart = () => {
+  const { transactions, BUDGET_PERIODS } = useFinance()
   const [chartType, setChartType] = useState('bar') // 'bar' | 'area'
 
+  const chartData = useMemo(() => {
+    // Chronological order (oldest -> newest)
+    return [...BUDGET_PERIODS].reverse().map((period) => {
+      let Income = 0
+      let Expenses = 0
+      transactions.forEach((tx) => {
+        if (tx.date >= period.startDate && tx.date <= period.endDate) {
+          if (tx.type === 'income') Income += tx.amount
+          else if (tx.type === 'expense') Expenses += tx.amount
+        }
+      })
+      return {
+        month: period.label.split(' ')[0].slice(0, 3),
+        fullLabel: period.label,
+        Income,
+        Expenses,
+      }
+    })
+  }, [transactions, BUDGET_PERIODS])
+
+  const hasData = chartData.some((d) => d.Income > 0 || d.Expenses > 0)
+
   // Custom Dark Tooltip
-  const CustomTooltip = ({ active, payload, label }) => {
+  const CustomTooltip = ({ active, payload }) => {
     if (active && payload && payload.length) {
       const income = payload.find((p) => p.dataKey === 'Income')?.value || 0
       const expenses = payload.find((p) => p.dataKey === 'Expenses')?.value || 0
       const netSavings = income - expenses
+      const fullLabel = payload[0]?.payload?.fullLabel || ''
 
       return (
         <div className="rounded-xl bg-card border border-border p-3.5 shadow-2xl space-y-2 text-xs backdrop-blur-md">
           <div className="font-bold text-text-primary border-b border-border/80 pb-1 flex items-center justify-between gap-4">
-            <span>{label} 2026</span>
-            <span className="text-[10px] text-text-muted">Sample Data</span>
+            <span>{fullLabel}</span>
           </div>
           <div className="space-y-1">
             <div className="flex items-center justify-between gap-4">
@@ -127,88 +142,96 @@ export const IncomeExpenseChart = () => {
 
       {/* Chart Visual Canvas */}
       <div className="h-72 w-full pt-2">
-        <ResponsiveContainer width="100%" height="100%">
-          {chartType === 'bar' ? (
-            <BarChart
-              data={SIX_MONTH_DATA}
-              margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-            >
-              <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
-              <XAxis
-                dataKey="month"
-                stroke="#64748B"
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                stroke="#64748B"
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(val) => `₹${val / 1000}k`}
-              />
-              <Tooltip content={<CustomTooltip />} />
-              <Bar dataKey="Income" fill="#8B5CF6" radius={[4, 4, 0, 0]} maxBarSize={38} />
-              <Bar dataKey="Expenses" fill="#475569" radius={[4, 4, 0, 0]} maxBarSize={38} />
-            </BarChart>
-          ) : (
-            <AreaChart
-              data={SIX_MONTH_DATA}
-              margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
-            >
-              <defs>
-                <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.4} />
-                  <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.0} />
-                </linearGradient>
-                <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
-                  <stop offset="5%" stopColor="#64748B" stopOpacity={0.3} />
-                  <stop offset="95%" stopColor="#64748B" stopOpacity={0.0} />
-                </linearGradient>
-              </defs>
-              <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
-              <XAxis
-                dataKey="month"
-                stroke="#64748B"
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-              />
-              <YAxis
-                stroke="#64748B"
-                fontSize={11}
-                tickLine={false}
-                axisLine={false}
-                tickFormatter={(val) => `₹${val / 1000}k`}
-              />
-              <Tooltip content={<CustomTooltip />} />
-              <Area
-                type="monotone"
-                dataKey="Income"
-                stroke="#8B5CF6"
-                strokeWidth={2.5}
-                fillOpacity={1}
-                fill="url(#incomeGrad)"
-              />
-              <Area
-                type="monotone"
-                dataKey="Expenses"
-                stroke="#64748B"
-                strokeWidth={2}
-                fillOpacity={1}
-                fill="url(#expenseGrad)"
-              />
-            </AreaChart>
-          )}
-        </ResponsiveContainer>
+        {!hasData ? (
+          <div className="h-full flex flex-col items-center justify-center text-xs text-text-muted">
+            <BarChart3 className="w-8 h-8 mb-2 opacity-40" />
+            <p>Add income or expense transactions to view your 6-month trend.</p>
+          </div>
+        ) : (
+          <ResponsiveContainer width="100%" height="100%">
+            {chartType === 'bar' ? (
+              <BarChart
+                data={chartData}
+                margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
+                <XAxis
+                  dataKey="month"
+                  stroke="#64748B"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="#64748B"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(val) => `₹${val / 1000}k`}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Bar dataKey="Income" fill="#8B5CF6" radius={[4, 4, 0, 0]} maxBarSize={38} />
+                <Bar dataKey="Expenses" fill="#475569" radius={[4, 4, 0, 0]} maxBarSize={38} />
+              </BarChart>
+            ) : (
+              <AreaChart
+                data={chartData}
+                margin={{ top: 10, right: 10, left: -10, bottom: 0 }}
+              >
+                <defs>
+                  <linearGradient id="incomeGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#8B5CF6" stopOpacity={0.4} />
+                    <stop offset="95%" stopColor="#8B5CF6" stopOpacity={0.0} />
+                  </linearGradient>
+                  <linearGradient id="expenseGrad" x1="0" y1="0" x2="0" y2="1">
+                    <stop offset="5%" stopColor="#64748B" stopOpacity={0.3} />
+                    <stop offset="95%" stopColor="#64748B" stopOpacity={0.0} />
+                  </linearGradient>
+                </defs>
+                <CartesianGrid strokeDasharray="3 3" stroke="#1E293B" vertical={false} />
+                <XAxis
+                  dataKey="month"
+                  stroke="#64748B"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                />
+                <YAxis
+                  stroke="#64748B"
+                  fontSize={11}
+                  tickLine={false}
+                  axisLine={false}
+                  tickFormatter={(val) => `₹${val / 1000}k`}
+                />
+                <Tooltip content={<CustomTooltip />} />
+                <Area
+                  type="monotone"
+                  dataKey="Income"
+                  stroke="#8B5CF6"
+                  strokeWidth={2.5}
+                  fillOpacity={1}
+                  fill="url(#incomeGrad)"
+                />
+                <Area
+                  type="monotone"
+                  dataKey="Expenses"
+                  stroke="#64748B"
+                  strokeWidth={2}
+                  fillOpacity={1}
+                  fill="url(#expenseGrad)"
+                />
+              </AreaChart>
+            )}
+          </ResponsiveContainer>
+        )}
       </div>
 
       {/* Chart Footer Highlights */}
       <div className="pt-3 border-t border-border/60 flex flex-col sm:flex-row items-center justify-between text-xs text-text-muted gap-2">
-        <span className="flex items-center gap-1.5 text-success">
-          <TrendingUp className="w-3.5 h-3.5" />
-          <span>Average monthly savings: <strong>₹52,791</strong> (+48.3% margin)</span>
+        <span>
+          {hasData
+            ? `Showing ${chartData.length}-month cashflow history`
+            : 'No historical transactions recorded yet'}
         </span>
         <span className="font-mono text-[11px] text-text-muted">
           All values presented in Indian Rupees (₹)

@@ -429,4 +429,101 @@ test('Loan EMI Reminder Service - Comprehensive Test Suite', async (t) => {
     assert.equal(keyUser1LoanB, 'usr_alice_loan_2_2026-11-24_DUE_TODAY');
     assert.equal(keyUser2LoanA, 'usr_bob_loan_1_2026-11-24_DUE_TODAY');
   });
+
+  // 10. Delivery Acknowledgment Distinction (webhook_accepted vs sent)
+  await t.test('10. Delivery Acknowledgment: Marks webhook_accepted when n8n only starts workflow, not sent', async () => {
+    const todayStr = '2026-11-24';
+    const fakeUserId = new mongoose.Types.ObjectId();
+    const loan = {
+      id: 'loan-ack-test',
+      name: 'Home Loan',
+      lender: 'ICICI',
+      balance: 200000,
+      emi: 15000,
+      nextDueDate: '2026-11-25', // UPCOMING_1D
+      paidDueDates: []
+    };
+
+    const mockDb = new Map();
+    const origFindOne = LoanReminderLog.findOne;
+    const origCreate = LoanReminderLog.create;
+    const origUpdateOne = LoanReminderLog.updateOne;
+
+    LoanReminderLog.findOne = async ({ reminderKey }) => mockDb.get(reminderKey) || null;
+    LoanReminderLog.create = async (doc) => {
+      mockDb.set(doc.reminderKey, { ...doc });
+      return doc;
+    };
+    LoanReminderLog.updateOne = async ({ reminderKey }, update) => {
+      const doc = mockDb.get(reminderKey);
+      if (doc && update.$set) Object.assign(doc, update.$set);
+      return { modifiedCount: 1 };
+    };
+
+    const mockServer = http.createServer((req, res) => {
+      res.writeHead(200, { 'Content-Type': 'application/json' });
+      res.end(JSON.stringify({ message: 'Workflow was started' }));
+    });
+    await new Promise((r) => mockServer.listen(0, r));
+    const port = mockServer.address().port;
+
+    const origUrl = process.env.SPENDWISE_N8N_WEBHOOK_URL;
+    const origSecret = process.env.SPENDWISE_WEBHOOK_SECRET;
+    process.env.SPENDWISE_N8N_WEBHOOK_URL = `http://127.0.0.1:${port}/webhook`;
+    process.env.SPENDWISE_WEBHOOK_SECRET = 'ack_secret_123';
+
+    try {
+      const outcome1 = await processLoanCandidate({
+        userId: fakeUserId,
+        userName: 'Ack User',
+        userEmail: 'ack@spendwise.ai',
+        loan,
+        todayStr
+      });
+
+      assert.equal(outcome1.status, 'webhook_accepted');
+      assert.equal(mockDb.get(outcome1.reminderKey).status, 'webhook_accepted');
+
+      // Re-scanning while awaiting acknowledgment skips without duplicating
+      const outcome2 = await processLoanCandidate({
+        userId: fakeUserId,
+        userName: 'Ack User',
+        userEmail: 'ack@spendwise.ai',
+        loan,
+        todayStr
+      });
+      assert.equal(outcome2.status, 'skipped_awaiting_ack');
+    } finally {
+      process.env.SPENDWISE_N8N_WEBHOOK_URL = origUrl;
+      process.env.SPENDWISE_WEBHOOK_SECRET = origSecret;
+      LoanReminderLog.findOne = origFindOne;
+      LoanReminderLog.create = origCreate;
+      LoanReminderLog.updateOne = origUpdateOne;
+      mockServer.close();
+    }
+  });
+
+  // 11. Production localhost webhook guard
+  await t.test('11. Security Guard: Rejects localhost webhook URL in production', async () => {
+    const origEnv = process.env.NODE_ENV;
+    const origUrl = process.env.SPENDWISE_N8N_WEBHOOK_URL;
+    const origLoanUrl = process.env.SPENDWISE_N8N_LOAN_WEBHOOK_URL;
+    const origSecret = process.env.SPENDWISE_WEBHOOK_SECRET;
+
+    process.env.NODE_ENV = 'production';
+    process.env.SPENDWISE_N8N_WEBHOOK_URL = 'http://localhost:5678/webhook/test';
+    delete process.env.SPENDWISE_N8N_LOAN_WEBHOOK_URL;
+    process.env.SPENDWISE_WEBHOOK_SECRET = 'prod_secret';
+
+    try {
+      const res = await dispatchLoanReminderWebhook({ reminderKey: 'k1' });
+      assert.equal(res.success, false);
+      assert.ok(res.error.includes('localhost'));
+    } finally {
+      process.env.NODE_ENV = origEnv;
+      process.env.SPENDWISE_N8N_WEBHOOK_URL = origUrl;
+      if (origLoanUrl !== undefined) process.env.SPENDWISE_N8N_LOAN_WEBHOOK_URL = origLoanUrl;
+      process.env.SPENDWISE_WEBHOOK_SECRET = origSecret;
+    }
+  });
 });

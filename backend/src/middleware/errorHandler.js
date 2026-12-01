@@ -10,7 +10,7 @@ export const errorHandler = (err, req, res, next) => {
   if (err.type === 'entity.too.large') {
     return res.status(413).json({
       success: false,
-      error: 'Request payload exceeds the allowed limit (10kb).',
+      error: 'Request payload exceeds the allowed limit (1mb).',
     })
   }
 

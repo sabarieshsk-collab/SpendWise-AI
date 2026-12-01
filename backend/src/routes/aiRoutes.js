@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { testAIConnection, handleAIChat, analyzeSpending } from '../controllers/aiController.js'
+import { protect } from '../middleware/authMiddleware.js'
 
 const router = Router()
 
@@ -16,7 +17,8 @@ const aiRateLimiter = rateLimit({
   },
 })
 
-// Apply rate limiter to all AI routes
+// Require authentication and apply rate limiter to all AI routes
+router.use(protect)
 router.use(aiRateLimiter)
 
 // Route: Test OpenRouter Connectivity

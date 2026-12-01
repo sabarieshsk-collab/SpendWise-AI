@@ -73,14 +73,16 @@ export const Subscriptions = () => {
 
   // Calculate upcoming renewals within next 14 days
   const upcomingRenewalsCount = useMemo(() => {
-    const today = new Date('2026-11-19')
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
     const in14Days = new Date(today)
     in14Days.setDate(today.getDate() + 14)
 
     return subscriptions.filter((s) => {
-      if (s.status !== 'Active') return false
-      const renewal = new Date(s.nextRenewalDate)
-      return renewal >= today && renewal <= in14Days
+      if (s.status !== 'Active' || !s.nextRenewalDate) return false
+      const [y, m, d] = s.nextRenewalDate.split('-').map(Number)
+      const renewal = y && m && d ? new Date(y, m - 1, d) : new Date(s.nextRenewalDate)
+      return !isNaN(renewal.getTime()) && renewal >= today && renewal <= in14Days
     }).length
   }, [subscriptions])
 

@@ -13,11 +13,15 @@
  * Provides strict atomic reservation and idempotency via LoanReminderLog to prevent duplicate emails.
  */
 
+import crypto from 'node:crypto';
 import cron from 'node-cron';
+import mongoose from 'mongoose';
 import Finance from '../models/Finance.js';
 import User from '../models/User.js';
 import LoanReminderLog from '../models/LoanReminderLog.js';
 import { isDBConnected } from '../config/db.js';
+
+export const MAX_RETRY_ATTEMPTS = 8;
 
 // Format validator for YYYY-MM-DD
 export const DATE_REGEX = /^\d{4}-(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/;
@@ -68,6 +72,21 @@ export const getKolkataDateString = (date = new Date()) => {
     month: '2-digit',
     day: '2-digit'
   }).format(date);
+};
+
+/**
+ * Returns current hour (0-23) in Asia/Kolkata timezone.
+ *
+ * @param {Date} [date=new Date()]
+ * @returns {number}
+ */
+export const getKolkataHour = (date = new Date()) => {
+  const hourStr = new Intl.DateTimeFormat('en-GB', {
+    timeZone: 'Asia/Kolkata',
+    hour: '2-digit',
+    hour12: false
+  }).format(date);
+  return Number(hourStr);
 };
 
 /**
@@ -207,12 +226,20 @@ export const getReminderEmailContent = (stage, loanName, lender, emiAmount, dueD
  * @returns {Promise<{ success: boolean, status?: number, error?: string, responseData?: any }>}
  */
 export const dispatchLoanReminderWebhook = async (payload) => {
-  const webhookUrl = process.env.SPENDWISE_N8N_WEBHOOK_URL;
+  const webhookUrl = process.env.SPENDWISE_N8N_LOAN_WEBHOOK_URL || process.env.SPENDWISE_N8N_WEBHOOK_URL;
   const webhookSecret = process.env.SPENDWISE_WEBHOOK_SECRET;
 
   if (!webhookUrl || !webhookSecret) {
-    console.warn('[Loan Reminder] Skipping webhook dispatch: SPENDWISE_N8N_WEBHOOK_URL or SPENDWISE_WEBHOOK_SECRET not configured.');
+    console.warn('[Loan Reminder] Skipping webhook dispatch: SPENDWISE_N8N_WEBHOOK_URL / SPENDWISE_N8N_LOAN_WEBHOOK_URL or SPENDWISE_WEBHOOK_SECRET not configured.');
     return { success: false, error: 'Automation webhook configuration missing on server.' };
+  }
+
+  if (
+    process.env.NODE_ENV === 'production' &&
+    /^https?:\/\/(localhost|127\.0\.0\.1)(:\d+)?/i.test(webhookUrl.trim())
+  ) {
+    console.error('[Loan Reminder] Invalid production webhook URL: cannot point to localhost.');
+    return { success: false, error: 'Production webhook URL cannot point to localhost.' };
   }
 
   const parsedTimeout = Number(process.env.SPENDWISE_WEBHOOK_TIMEOUT_MS);
@@ -327,6 +354,9 @@ export const processLoanCandidate = async ({
   if (existingLog && existingLog.status === 'sent') {
     return { status: 'skipped_already_sent', reminderKey, stage };
   }
+  if (existingLog && (existingLog.status === 'webhook_accepted' || existingLog.status === 'processing')) {
+    return { status: 'skipped_awaiting_ack', reminderKey, stage };
+  }
 
   let logDoc = null;
   if (!existingLog) {
@@ -336,6 +366,7 @@ export const processLoanCandidate = async ({
         userId,
         loanId: loan.id,
         dueDate,
+        scheduledDate: todayStr,
         reminderStage: stage,
         status: 'reserved',
         attempts: 1,
@@ -349,11 +380,14 @@ export const processLoanCandidate = async ({
       throw err;
     }
   } else if (existingLog.status === 'failed') {
+    if ((existingLog.attempts || 0) >= MAX_RETRY_ATTEMPTS) {
+      return { status: 'skipped_max_retries', reminderKey, stage };
+    }
     // Retry failed reminder
     logDoc = await LoanReminderLog.findOneAndUpdate(
       { reminderKey, status: 'failed' },
       {
-        $set: { status: 'reserved', lastAttemptAt: new Date(), error: null },
+        $set: { status: 'reserved', scheduledDate: todayStr, lastAttemptAt: new Date(), error: null },
         $inc: { attempts: 1 }
       },
       { new: true }
@@ -365,7 +399,7 @@ export const processLoanCandidate = async ({
     if (existingLog.lastAttemptAt < fiveMinutesAgo) {
       logDoc = await LoanReminderLog.findOneAndUpdate(
         { reminderKey, status: 'reserved', lastAttemptAt: { $lt: fiveMinutesAgo } },
-        { $set: { lastAttemptAt: new Date() }, $inc: { attempts: 1 } },
+        { $set: { scheduledDate: todayStr, lastAttemptAt: new Date() }, $inc: { attempts: 1 } },
         { new: true }
       );
       if (!logDoc) return { status: 'skipped_concurrency_lock', reminderKey, stage };
@@ -388,6 +422,7 @@ export const processLoanCandidate = async ({
   const payload = {
     event: 'loan_emi_reminder',
     reminderKey,
+    idempotencyKey: reminderKey,
     reminderStage: stage,
     userId: String(userId),
     userName,
@@ -415,18 +450,51 @@ export const processLoanCandidate = async ({
   const dispatchResult = await dispatchLoanReminderWebhook(payload);
 
   if (dispatchResult.success) {
+    const respStatus = String(dispatchResult.responseData?.status || '').toLowerCase();
+    const isConfirmedSent =
+      dispatchResult.responseData?.emailSent === true ||
+      respStatus === 'sent' ||
+      respStatus === 'delivered';
+    const isExplicitFailure = respStatus === 'failed' || respStatus === 'error';
+
+    if (isExplicitFailure) {
+      const errMsg = dispatchResult.responseData?.error || 'n8n workflow reported email delivery failure';
+      await LoanReminderLog.updateOne(
+        { reminderKey },
+        { $set: { status: 'failed', error: errMsg, payload } }
+      );
+      return { status: 'failed', reminderKey, stage, error: errMsg };
+    }
+
+    if (isConfirmedSent) {
+      await LoanReminderLog.updateOne(
+        { reminderKey },
+        {
+          $set: {
+            status: 'sent',
+            sentAt: new Date(),
+            externalMessageId: dispatchResult.responseData?.messageId || dispatchResult.responseData?.id || null,
+            error: null,
+            payload
+          }
+        }
+      );
+      return { status: 'sent', reminderKey, stage, dispatchResult };
+    }
+
+    // Webhook accepted by n8n, awaiting Gmail delivery acknowledgment
     await LoanReminderLog.updateOne(
       { reminderKey },
       {
         $set: {
-          status: 'sent',
-          sentAt: new Date(),
+          status: 'webhook_accepted',
+          acceptedAt: new Date(),
           error: null,
           payload
         }
       }
     );
-    return { status: 'sent', reminderKey, stage, dispatchResult };
+    return { status: 'webhook_accepted', reminderKey, stage, dispatchResult };
   } else {
     await LoanReminderLog.updateOne(
       { reminderKey },
@@ -541,11 +609,160 @@ export const runLoanReminderScan = async (options = {}) => {
 
 // Scheduler singleton state
 let schedulerTask = null;
+let retrySchedulerTask = null;
 let isSchedulerRunning = false;
+let hasRunStartupRecovery = false;
 
 /**
- * Starts the daily node-cron loan reminder scheduler at 8:00 AM Asia/Kolkata.
- * Prevents starting multiple times.
+ * Retries failed or stale-reserved reminders from today's Asia/Kolkata calendar date.
+ * Re-checks live Finance & User state so settled EMIs are never retried.
+ *
+ * @param {Object} [options={}]
+ * @param {string} [options.targetDateStr]
+ * @returns {Promise<{ retried: number, sent: number, accepted: number, failed: number }>}
+ */
+export const retryFailedReminders = async (options = {}) => {
+  const todayStr = options.targetDateStr || getKolkataDateString();
+  const summary = { retried: 0, sent: 0, accepted: 0, failed: 0 };
+
+  if (!isDBConnected()) return summary;
+
+  const fiveMinutesAgo = new Date(Date.now() - 5 * 60 * 1000);
+  const candidates = await LoanReminderLog.find({
+    scheduledDate: todayStr,
+    $or: [
+      { status: 'failed', attempts: { $lt: MAX_RETRY_ATTEMPTS } },
+      { status: 'reserved', lastAttemptAt: { $lt: fiveMinutesAgo }, attempts: { $lt: MAX_RETRY_ATTEMPTS } }
+    ]
+  });
+
+  if (candidates.length === 0) return summary;
+
+  console.log(`[Loan Reminder Retry] Found ${candidates.length} failed/stale reminder(s) for ${todayStr}.`);
+
+  for (const log of candidates) {
+    try {
+      const [financeDoc, user] = await Promise.all([
+        Finance.findOne({ userId: log.userId }),
+        User.findById(log.userId)
+      ]);
+      if (!financeDoc || !user) continue;
+
+      const userEmail = validateEmail(user.email);
+      if (!userEmail) continue;
+
+      const loan = (financeDoc.loans || []).find((l) => l.id === log.loanId);
+      if (!loan) continue;
+
+      summary.retried++;
+      const outcome = await processLoanCandidate({
+        userId: user._id,
+        userName: user.fullName || 'SpendWise User',
+        userEmail,
+        loan,
+        todayStr
+      });
+
+      if (outcome.status === 'sent') summary.sent++;
+      else if (outcome.status === 'webhook_accepted') summary.accepted++;
+      else if (outcome.status === 'failed') summary.failed++;
+    } catch (err) {
+      console.error(`[Loan Reminder Retry] Error retrying ${log.reminderKey}:`, err.message);
+      summary.failed++;
+    }
+  }
+
+  return summary;
+};
+
+/**
+ * Recovers missed daily 8:00 AM IST scans when Render restarts or wakes from sleep.
+ */
+export const recoverMissedRemindersOnStartup = async () => {
+  if (hasRunStartupRecovery) return;
+  if (!isDBConnected()) return;
+  hasRunStartupRecovery = true;
+
+  const currentHour = getKolkataHour();
+  if (currentHour >= 8) {
+    console.log(`[Loan Reminder Recovery] Server active after 08:00 AM IST (hour=${currentHour}). Running missed-scan recovery...`);
+    try {
+      await runLoanReminderScan();
+    } catch (err) {
+      console.error('[Loan Reminder Recovery] Recovery scan failed:', err.message);
+    }
+  }
+};
+
+/**
+ * Express handler for n8n delivery acknowledgments: POST /api/automation/loan-reminder/ack
+ * Distinguishes webhook acceptance from actual Gmail delivery status.
+ */
+export const handleLoanReminderAck = async (req, res) => {
+  try {
+    const expectedSecret = process.env.SPENDWISE_WEBHOOK_SECRET;
+    const providedSecret = req.headers['x-spendwise-webhook-secret'];
+
+    if (!expectedSecret || !providedSecret || typeof providedSecret !== 'string') {
+      return res.status(401).json({ success: false, error: 'Unauthorized webhook acknowledgment.' });
+    }
+
+    const a = Buffer.from(expectedSecret);
+    const b = Buffer.from(providedSecret);
+    if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+      return res.status(401).json({ success: false, error: 'Invalid webhook secret.' });
+    }
+
+    const { reminderKey, status, error, messageId } = req.body || {};
+    if (!reminderKey || typeof reminderKey !== 'string') {
+      return res.status(400).json({ success: false, error: 'Field "reminderKey" is required.' });
+    }
+
+    const allowedStatuses = ['processing', 'sent', 'failed'];
+    if (!allowedStatuses.includes(status)) {
+      return res.status(400).json({
+        success: false,
+        error: `Field "status" must be one of: ${allowedStatuses.join(', ')}.`
+      });
+    }
+
+    if (!isDBConnected()) {
+      return res.status(503).json({ success: false, error: 'Database unavailable.' });
+    }
+
+    const update = { status };
+    if (status === 'sent') {
+      update.sentAt = new Date();
+      update.error = null;
+      if (messageId) update.externalMessageId = String(messageId);
+    } else if (status === 'failed') {
+      update.error = error ? String(error).slice(0, 500) : 'Email delivery failed in n8n';
+    }
+
+    const updated = await LoanReminderLog.findOneAndUpdate(
+      { reminderKey: reminderKey.trim() },
+      { $set: update },
+      { new: true }
+    );
+
+    if (!updated) {
+      return res.status(404).json({ success: false, error: 'Reminder log not found.' });
+    }
+
+    return res.status(200).json({
+      success: true,
+      reminderKey: updated.reminderKey,
+      status: updated.status
+    });
+  } catch (err) {
+    console.error('[Loan Reminder Ack Error]', err.message);
+    return res.status(500).json({ success: false, error: 'Failed to process acknowledgment.' });
+  }
+};
+
+/**
+ * Starts the daily node-cron loan reminder scheduler at 8:00 AM Asia/Kolkata
+ * and an hourly retry job for failed reminders. Prevents starting multiple times.
  */
 export const startLoanReminderScheduler = () => {
   if (isSchedulerRunning) {
@@ -553,8 +770,7 @@ export const startLoanReminderScheduler = () => {
     return;
   }
 
-  // Cron schedule: 0 8 * * * (At 08:00 AM every day)
-  // Timezone: Asia/Kolkata
+  // Daily scan at 08:00 AM Asia/Kolkata
   schedulerTask = cron.schedule(
     '0 8 * * *',
     async () => {
@@ -571,32 +787,67 @@ export const startLoanReminderScheduler = () => {
     }
   );
 
+  // Hourly retry pass at minute 15 for failed/stale reminders
+  retrySchedulerTask = cron.schedule(
+    '15 * * * *',
+    async () => {
+      try {
+        await retryFailedReminders();
+      } catch (retryErr) {
+        console.error('[Loan Reminder Retry Scheduler] Error during retry pass:', retryErr.message);
+      }
+    },
+    {
+      scheduled: true,
+      timezone: 'Asia/Kolkata'
+    }
+  );
+
   isSchedulerRunning = true;
-  console.log('[Loan Reminder Scheduler] Initialized daily cron job (08:00 AM Asia/Kolkata).');
+  console.log('[Loan Reminder Scheduler] Initialized daily cron (08:00 AM IST) and hourly retry cron (:15 IST).');
+
+  // Recover missed runs once MongoDB is connected
+  if (isDBConnected()) {
+    setImmediate(() => {
+      recoverMissedRemindersOnStartup();
+    });
+  } else {
+    mongoose.connection.once('connected', () => {
+      recoverMissedRemindersOnStartup();
+    });
+  }
 };
 
 /**
- * Stops the loan reminder scheduler if active.
+ * Stops the loan reminder schedulers if active.
  */
 export const stopLoanReminderScheduler = () => {
   if (schedulerTask) {
     schedulerTask.stop();
     schedulerTask = null;
-    isSchedulerRunning = false;
-    console.log('[Loan Reminder Scheduler] Stopped.');
   }
+  if (retrySchedulerTask) {
+    retrySchedulerTask.stop();
+    retrySchedulerTask = null;
+  }
+  isSchedulerRunning = false;
+  console.log('[Loan Reminder Scheduler] Stopped.');
 };
 
 export default {
   startLoanReminderScheduler,
   stopLoanReminderScheduler,
   runLoanReminderScan,
+  retryFailedReminders,
+  recoverMissedRemindersOnStartup,
+  handleLoanReminderAck,
   processLoanCandidate,
   determineReminderStage,
   generateLoanReminderKey,
   getReminderEmailContent,
   getDaysDifference,
   getKolkataDateString,
+  getKolkataHour,
   advanceDateByOneMonth,
   validateEmail,
   maskEmail

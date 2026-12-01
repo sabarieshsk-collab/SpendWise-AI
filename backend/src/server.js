@@ -25,6 +25,9 @@ const app = express()
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000
 const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:3000'
+const ALLOWED_ORIGINS = FRONTEND_ORIGIN.split(',')
+  .map((o) => o.trim().replace(/\/$/, ''))
+  .filter(Boolean)
 
 // 1. Security Headers via Helmet (relaxed CSP for Swagger UI)
 app.use(
@@ -33,15 +36,19 @@ app.use(
   })
 )
 
-// 2. CORS configuration restricted to frontend origin
+// 2. CORS configuration restricted to trusted frontend origin(s)
 app.use(
   cors({
     origin: (origin, callback) => {
-      // Allow requests with no origin (e.g. curl, server-to-server, postman) or matching origin
-      if (!origin || origin === FRONTEND_ORIGIN) {
+      const normalizedOrigin = origin ? origin.replace(/\/$/, '') : ''
+      // Allow requests with no origin (e.g. curl, server-to-server, postman) or matching trusted origin
+      if (!origin || ALLOWED_ORIGINS.includes(normalizedOrigin)) {
         callback(null, true)
       } else {
-        callback(new Error(`CORS policy does not allow access from ${origin}`))
+        const corsError = new Error(`CORS policy does not allow access from ${origin}`)
+        corsError.status = 403
+        corsError.statusCode = 403
+        callback(corsError)
       }
     },
     methods: ['GET', 'POST', 'PUT'],
@@ -50,8 +57,8 @@ app.use(
   })
 )
 
-// 3. Request body parsing with strict 10kb size limit and cookie parsing
-app.use(express.json({ limit: '10kb' }))
+// 3. Request body parsing (1mb limit for full-ledger finance payloads) and cookie parsing
+app.use(express.json({ limit: '1mb' }))
 app.use(cookieParser())
 
 // 4. Swagger UI Documentation

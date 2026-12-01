@@ -1,6 +1,7 @@
 import { Router } from 'express'
 import rateLimit from 'express-rate-limit'
 import { handleBudgetAlert } from '../controllers/automationController.js'
+import { handleLoanReminderAck } from '../services/loanReminderService.js'
 import { protect } from '../middleware/authMiddleware.js'
 
 const router = Router()
@@ -22,5 +23,8 @@ router.use(automationRateLimiter)
 
 // Route: POST /api/automation/budget-alert (Protected by JWT auth)
 router.post('/budget-alert', protect, handleBudgetAlert)
+
+// Route: POST /api/automation/loan-reminder/ack (Protected by X-SpendWise-Webhook-Secret)
+router.post('/loan-reminder/ack', handleLoanReminderAck)
 
 export default router

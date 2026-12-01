@@ -21,21 +21,22 @@ export const verifyToken = (token) => {
   return jwt.verify(token, getJwtSecret());
 };
 
-export const sendTokenCookie = (res, token) => {
+const getCookieOptions = () => {
   const isProduction = process.env.NODE_ENV === 'production';
-  res.cookie('token', token, {
+  return {
     httpOnly: true,
     secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax',
+    sameSite: isProduction ? 'none' : 'lax'
+  };
+};
+
+export const sendTokenCookie = (res, token) => {
+  res.cookie('token', token, {
+    ...getCookieOptions(),
     maxAge: 7 * 24 * 60 * 60 * 1000 // 7 days
   });
 };
 
 export const clearTokenCookie = (res) => {
-  const isProduction = process.env.NODE_ENV === 'production';
-  res.clearCookie('token', {
-    httpOnly: true,
-    secure: isProduction,
-    sameSite: isProduction ? 'strict' : 'lax'
-  });
+  res.clearCookie('token', getCookieOptions());
 };

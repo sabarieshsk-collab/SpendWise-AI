@@ -71,12 +71,33 @@ export const SUBSCRIPTION_FREQUENCIES = [
   'Yearly',
 ]
 
-export const BUDGET_PERIODS = [
-  { id: '2026-11', label: 'November 2026', startDate: '2026-11-01', endDate: '2026-11-30', isCurrent: true },
-  { id: '2026-10', label: 'October 2026', startDate: '2026-10-01', endDate: '2026-10-31', isCurrent: false },
-  { id: '2026-09', label: 'September 2026', startDate: '2026-09-01', endDate: '2026-09-30', isCurrent: false },
-  { id: '2026-08', label: 'August 2026', startDate: '2026-08-01', endDate: '2026-08-31', isCurrent: false },
-]
+export const generateBudgetPeriods = (monthsCount = 6, baseDate = new Date()) => {
+  const MONTH_NAMES = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ]
+  const baseYear = baseDate.getFullYear()
+  const baseMonth = baseDate.getMonth()
+  const periods = []
+
+  for (let i = 0; i < monthsCount; i++) {
+    const d = new Date(baseYear, baseMonth - i, 1)
+    const y = d.getFullYear()
+    const m = d.getMonth() + 1
+    const lastDay = new Date(y, m, 0).getDate()
+    const id = `${y}-${String(m).padStart(2, '0')}`
+    periods.push({
+      id,
+      label: `${MONTH_NAMES[m - 1]} ${y}`,
+      startDate: `${id}-01`,
+      endDate: `${id}-${String(lastDay).padStart(2, '0')}`,
+      isCurrent: i === 0,
+    })
+  }
+  return periods
+}
+
+export const BUDGET_PERIODS = generateBudgetPeriods(6)
 
 // Monthly equivalent cost calculator for recurring subscriptions
 export const calculateMonthlyEquivalent = (amount, frequency) => {
@@ -516,7 +537,14 @@ export const FinanceProvider = ({ children }) => {
   const { user, isLoading: authLoading } = useAuth()
   const [financeLoading, setFinanceLoading] = useState(true)
   const [loadedUserId, setLoadedUserId] = useState(null)
+  const [syncStatus, setSyncStatus] = useState('idle') // 'idle' | 'saving' | 'saved' | 'error'
+  const [syncError, setSyncError] = useState(null)
+
   const activeUserIdRef = useRef(user?.id || null)
+  const loadedUserIdRef = useRef(null)
+  const saveQueueRef = useRef(Promise.resolve())
+  const saveRevisionRef = useRef(0)
+  const failedFieldsRef = useRef(new Set())
 
   const [transactions, setTransactions] = useState(() => {
     if (user?.id) {
@@ -578,12 +606,43 @@ export const FinanceProvider = ({ children }) => {
     }
     return INITIAL_SUBSCRIPTIONS
   })
-  const [selectedPeriodId, setSelectedPeriodId] = useState('2026-11')
+  const [selectedPeriodId, setSelectedPeriodId] = useState(() => BUDGET_PERIODS[0]?.id || new Date().toISOString().slice(0, 7))
   const [toast, setToast] = useState(null)
 
-  // Switch ledger state whenever active user changes
+  const stateRefs = useRef({
+    transactions,
+    budgets,
+    savingsGoals,
+    loans,
+    subscriptions,
+  })
+  stateRefs.current = {
+    transactions,
+    budgets,
+    savingsGoals,
+    loans,
+    subscriptions,
+  }
 
-  // Load financial data for the authenticated user
+  // Trigger toast alert
+  const showToast = (message, type = 'success') => {
+    setToast({ message, type })
+    setTimeout(() => {
+      setToast(null)
+    }, 3500)
+  }
+
+  // Write localStorage cache (strictly a cache, never proof of MongoDB persistence)
+  const writeLocalCache = (userId, snapshot) => {
+    if (!userId) return
+    try {
+      localStorage.setItem(`spendwise_finance_${userId}`, JSON.stringify(snapshot))
+    } catch (e) {
+      console.warn('[SpendWise] Unable to update localStorage cache:', e.message)
+    }
+  }
+
+  // Load financial data for the authenticated user (MongoDB is source of truth)
   useEffect(() => {
     let cancelled = false
 
@@ -592,14 +651,26 @@ export const FinanceProvider = ({ children }) => {
 
       setFinanceLoading(true)
       setLoadedUserId(null)
+      loadedUserIdRef.current = null
+      failedFieldsRef.current.clear()
 
       if (!user?.id) {
         activeUserIdRef.current = null
-        setTransactions([])
-        setBudgets(INITIAL_BUDGETS)
-        setSavingsGoals([])
-        setLoans([])
-        setSubscriptions([])
+        const empty = {
+          transactions: [],
+          budgets: INITIAL_BUDGETS,
+          savingsGoals: [],
+          loans: [],
+          subscriptions: [],
+        }
+        stateRefs.current = empty
+        setTransactions(empty.transactions)
+        setBudgets(empty.budgets)
+        setSavingsGoals(empty.savingsGoals)
+        setLoans(empty.loans)
+        setSubscriptions(empty.subscriptions)
+        setSyncStatus('idle')
+        setSyncError(null)
         setFinanceLoading(false)
         return
       }
@@ -618,14 +689,17 @@ export const FinanceProvider = ({ children }) => {
             throw error
           }
 
-          // No MongoDB record: check existing localStorage data
-          const saved = localStorage.getItem(
-            `spendwise_finance_${currentId}`
-          )
-
+          // No MongoDB record yet: safely migrate existing localStorage data if present
+          const saved = localStorage.getItem(`spendwise_finance_${currentId}`)
           if (saved) {
-            finance = JSON.parse(saved)
-          } else {
+            try {
+              finance = JSON.parse(saved)
+            } catch {
+              finance = null
+            }
+          }
+
+          if (!finance || typeof finance !== 'object') {
             finance = {
               transactions: [],
               budgets: INITIAL_BUDGETS,
@@ -635,21 +709,38 @@ export const FinanceProvider = ({ children }) => {
             }
           }
 
-          // Migrate existing data or create an empty record
-          await updateFinance(finance)
+          // Create initial MongoDB document and use server response as source of truth
+          finance = await updateFinance(finance)
         }
 
-        if (cancelled) return
+        if (cancelled || activeUserIdRef.current !== currentId) return
 
-        setTransactions(finance.transactions || [])
-        setBudgets(finance.budgets || INITIAL_BUDGETS)
-        setSavingsGoals(finance.savingsGoals || [])
-        setLoans(finance.loans || [])
-        setSubscriptions(finance.subscriptions || [])
+        const normalized = {
+          transactions: finance.transactions || [],
+          budgets: finance.budgets || INITIAL_BUDGETS,
+          savingsGoals: finance.savingsGoals || [],
+          loans: finance.loans || [],
+          subscriptions: finance.subscriptions || [],
+        }
 
+        stateRefs.current = normalized
+        setTransactions(normalized.transactions)
+        setBudgets(normalized.budgets)
+        setSavingsGoals(normalized.savingsGoals)
+        setLoans(normalized.loans)
+        setSubscriptions(normalized.subscriptions)
+        writeLocalCache(currentId, normalized)
+
+        loadedUserIdRef.current = currentId
         setLoadedUserId(currentId)
+        setSyncStatus('saved')
+        setSyncError(null)
       } catch (error) {
-        console.error('Error loading financial data:', error)
+        if (cancelled) return
+        console.error('[SpendWise] Error loading financial data:', error)
+        setSyncStatus('error')
+        setSyncError(error.message || 'Unable to load financial data from server.')
+        showToast('Failed to sync financial data from server.', 'danger')
       } finally {
         if (!cancelled) {
           setFinanceLoading(false)
@@ -664,68 +755,101 @@ export const FinanceProvider = ({ children }) => {
     }
   }, [user?.id, authLoading])
 
-
-
-  // Persist financial data to localStorage and MongoDB
-  useEffect(() => {
-    // Do not save until authentication and finance loading are complete
-    if (
-      authLoading ||
-      financeLoading ||
-      !user?.id ||
-      loadedUserId !== user.id
-    ) {
+  // Serialized, resource-specific persistence queue (prevents 800ms debounce data loss & race conditions)
+  const enqueueSave = (fieldsToSave) => {
+    const currentId = activeUserIdRef.current
+    if (!currentId || loadedUserIdRef.current !== currentId) {
       return
     }
 
-    const userData = {
-      transactions,
-      budgets,
-      savingsGoals,
-      loans,
-      subscriptions,
+    // Update localStorage cache immediately for responsiveness
+    writeLocalCache(currentId, stateRefs.current)
+
+    const myRevision = ++saveRevisionRef.current
+    setSyncStatus('saving')
+    setSyncError(null)
+
+    saveQueueRef.current = saveQueueRef.current
+      .catch(() => {}) // Prevent prior rejection from stalling subsequent saves
+      .then(async () => {
+        // Skip if user switched or logged out before this queued save ran
+        if (activeUserIdRef.current !== currentId || loadedUserIdRef.current !== currentId) {
+          return
+        }
+
+        const attemptUpdate = async () => {
+          return await updateFinance(fieldsToSave, { keepalive: true })
+        }
+
+        try {
+          try {
+            await attemptUpdate()
+          } catch (firstErr) {
+            // Retry once after 600ms for transient network or 5xx errors
+            const isTransient = !firstErr.status || firstErr.status >= 500
+            if (!isTransient) throw firstErr
+            await new Promise((r) => setTimeout(r, 600))
+            await attemptUpdate()
+          }
+
+          Object.keys(fieldsToSave).forEach((k) => failedFieldsRef.current.delete(k))
+
+          if (myRevision === saveRevisionRef.current && failedFieldsRef.current.size === 0) {
+            setSyncStatus('saved')
+            setSyncError(null)
+          }
+        } catch (err) {
+          console.error('[SpendWise] MongoDB save failed:', err)
+          Object.keys(fieldsToSave).forEach((k) => failedFieldsRef.current.add(k))
+          const errMsg = err.message || 'Failed to save changes to database.'
+          setSyncStatus('error')
+          setSyncError(errMsg)
+          showToast(`Save failed: ${errMsg}`, 'danger')
+        }
+      })
+  }
+
+  const retrySync = () => {
+    const failedKeys = Array.from(failedFieldsRef.current)
+    const keysToSend =
+      failedKeys.length > 0
+        ? failedKeys
+        : ['transactions', 'budgets', 'savingsGoals', 'loans', 'subscriptions']
+
+    const payload = {}
+    keysToSend.forEach((k) => {
+      payload[k] = stateRefs.current[k]
+    })
+    enqueueSave(payload)
+  }
+
+  const setAndPersist = (field, nextValue) => {
+    stateRefs.current = { ...stateRefs.current, [field]: nextValue }
+    switch (field) {
+      case 'transactions':
+        setTransactions(nextValue)
+        break
+      case 'budgets':
+        setBudgets(nextValue)
+        break
+      case 'savingsGoals':
+        setSavingsGoals(nextValue)
+        break
+      case 'loans':
+        setLoans(nextValue)
+        break
+      case 'subscriptions':
+        setSubscriptions(nextValue)
+        break
+      default:
+        break
     }
-
-    // Keep a local backup
-    localStorage.setItem(
-      `spendwise_finance_${user.id}`,
-      JSON.stringify(userData)
-    )
-
-    // Save to MongoDB after a short delay
-    const timeoutId = setTimeout(async () => {
-      try {
-        await updateFinance(userData)
-        console.log('[SpendWise] Financial data saved to MongoDB')
-      } catch (error) {
-        console.error('[SpendWise] MongoDB save failed:', error)
-      }
-    }, 800)
-
-    return () => clearTimeout(timeoutId)
-  }, [
-    user?.id,
-    authLoading,
-    financeLoading,
-    loadedUserId,
-    transactions,
-    budgets,
-    savingsGoals,
-    loans,
-    subscriptions,
-  ])
+    enqueueSave({ [field]: nextValue })
+  }
 
   const activePeriod = useMemo(() => {
     return BUDGET_PERIODS.find((p) => p.id === selectedPeriodId) || BUDGET_PERIODS[0]
   }, [selectedPeriodId])
-
-  // Trigger toast alert
-  const showToast = (message, type = 'success') => {
-    setToast({ message, type })
-    setTimeout(() => {
-      setToast(null)
-    }, 3500)
-  }
 
   // --- 1. Transaction Operations ---
   const addTransaction = (newTx) => {
@@ -736,20 +860,24 @@ export const FinanceProvider = ({ children }) => {
       amount: Math.abs(amountNum),
       type: newTx.type === 'income' ? 'income' : 'expense',
     }
-    setTransactions((prev) => [formattedTx, ...prev])
+    setAndPersist('transactions', [formattedTx, ...stateRefs.current.transactions])
     showToast(`Transaction "${formattedTx.description}" added successfully!`)
   }
 
   const deleteTransaction = (id) => {
-    const tx = transactions.find((t) => t.id === id)
-    setTransactions((prev) => prev.filter((t) => t.id !== id))
+    const tx = stateRefs.current.transactions.find((t) => t.id === id)
+    setAndPersist(
+      'transactions',
+      stateRefs.current.transactions.filter((t) => t.id !== id)
+    )
     showToast(`Transaction "${tx?.description || 'Item'}" deleted.`, 'info')
   }
 
   const updateTransaction = (id, updatedFields) => {
     const amountNum = parseFloat(updatedFields.amount) || 0
-    setTransactions((prev) =>
-      prev.map((t) =>
+    setAndPersist(
+      'transactions',
+      stateRefs.current.transactions.map((t) =>
         t.id === id
           ? {
             ...t,
@@ -765,37 +893,35 @@ export const FinanceProvider = ({ children }) => {
 
   // --- 2. Budget Operations ---
   const createBudget = (category, limit) => {
-    if (budgets[category]) {
+    if (stateRefs.current.budgets[category]) {
       showToast(`A budget for ${category} already exists. Please edit its allocation instead.`, 'danger')
       return false
     }
     const limitNum = Math.abs(parseFloat(limit) || 0)
-    setBudgets((prev) => ({
-      ...prev,
+    setAndPersist('budgets', {
+      ...stateRefs.current.budgets,
       [category]: { limit: limitNum },
-    }))
+    })
     showToast(`Budget envelope created for ${category}: ₹${limitNum.toLocaleString('en-IN')}`)
     return true
   }
 
   const updateBudget = (category, limit) => {
     const limitNum = Math.abs(parseFloat(limit) || 0)
-    setBudgets((prev) => ({
-      ...prev,
+    setAndPersist('budgets', {
+      ...stateRefs.current.budgets,
       [category]: {
-        ...(prev[category] || {}),
+        ...(stateRefs.current.budgets[category] || {}),
         limit: limitNum,
       },
-    }))
+    })
     showToast(`Budget for ${category} updated to ₹${limitNum.toLocaleString('en-IN')}`)
   }
 
   const deleteBudget = (category) => {
-    setBudgets((prev) => {
-      const copy = { ...prev }
-      delete copy[category]
-      return copy
-    })
+    const copy = { ...stateRefs.current.budgets }
+    delete copy[category]
+    setAndPersist('budgets', copy)
     showToast(`Budget envelope for ${category} removed.`, 'info')
   }
 
@@ -813,20 +939,26 @@ export const FinanceProvider = ({ children }) => {
       description: goal.description?.trim() || '',
       contributions: initial > 0 ? [{ id: `c-${Date.now()}`, amount: initial, date: new Date().toISOString().split('T')[0], note: 'Initial saved balance' }] : [],
     }
-    setSavingsGoals((prev) => [newGoal, ...prev])
+    setAndPersist('savingsGoals', [newGoal, ...stateRefs.current.savingsGoals])
     showToast(`Savings goal "${newGoal.name}" created!`)
   }
 
   const updateSavingsGoal = (id, updated) => {
-    setSavingsGoals((prev) =>
-      prev.map((g) => (g.id === id ? { ...g, ...updated, targetAmount: parseFloat(updated.targetAmount) || g.targetAmount } : g))
+    setAndPersist(
+      'savingsGoals',
+      stateRefs.current.savingsGoals.map((g) =>
+        g.id === id ? { ...g, ...updated, targetAmount: parseFloat(updated.targetAmount) || g.targetAmount } : g
+      )
     )
     showToast('Savings goal updated.')
   }
 
   const deleteSavingsGoal = (id) => {
-    const target = savingsGoals.find((g) => g.id === id)
-    setSavingsGoals((prev) => prev.filter((g) => g.id !== id))
+    const target = stateRefs.current.savingsGoals.find((g) => g.id === id)
+    setAndPersist(
+      'savingsGoals',
+      stateRefs.current.savingsGoals.filter((g) => g.id !== id)
+    )
     showToast(`Savings goal "${target?.name || 'Item'}" removed.`, 'info')
   }
 
@@ -834,8 +966,9 @@ export const FinanceProvider = ({ children }) => {
     const contributionNum = Math.abs(parseFloat(amount) || 0)
     if (contributionNum <= 0) return
 
-    setSavingsGoals((prev) =>
-      prev.map((g) => {
+    setAndPersist(
+      'savingsGoals',
+      stateRefs.current.savingsGoals.map((g) => {
         if (g.id !== goalId) return g
         const remaining = g.targetAmount - g.savedAmount
         const actualAddition = Math.min(contributionNum, remaining)
@@ -879,20 +1012,26 @@ export const FinanceProvider = ({ children }) => {
       nextDueDate: loanData.nextDueDate,
       repayments: [],
     }
-    setLoans((prev) => [newLoan, ...prev])
+    setAndPersist('loans', [newLoan, ...stateRefs.current.loans])
     showToast(`Loan record "${newLoan.name}" created!`)
   }
 
   const updateLoan = (id, updated) => {
-    setLoans((prev) =>
-      prev.map((l) => (l.id === id ? { ...l, ...updated, principal: parseFloat(updated.principal) || l.principal, balance: parseFloat(updated.balance) || l.balance } : l))
+    setAndPersist(
+      'loans',
+      stateRefs.current.loans.map((l) =>
+        l.id === id ? { ...l, ...updated, principal: parseFloat(updated.principal) || l.principal, balance: parseFloat(updated.balance) || l.balance } : l
+      )
     )
     showToast('Loan details updated.')
   }
 
   const deleteLoan = (id) => {
-    const target = loans.find((l) => l.id === id)
-    setLoans((prev) => prev.filter((l) => l.id !== id))
+    const target = stateRefs.current.loans.find((l) => l.id === id)
+    setAndPersist(
+      'loans',
+      stateRefs.current.loans.filter((l) => l.id !== id)
+    )
     showToast(`Loan "${target?.name || 'Item'}" removed.`, 'info')
   }
 
@@ -900,8 +1039,9 @@ export const FinanceProvider = ({ children }) => {
     const paymentNum = Math.abs(parseFloat(amount) || 0)
     if (paymentNum <= 0) return
 
-    setLoans((prev) =>
-      prev.map((l) => {
+    setAndPersist(
+      'loans',
+      stateRefs.current.loans.map((l) => {
         if (l.id !== loanId) return l
         const newBalance = Math.max(0, l.balance - paymentNum)
         const currentDueDate = l.nextDueDate || ''
@@ -964,26 +1104,33 @@ export const FinanceProvider = ({ children }) => {
       autoRenewal: Boolean(subData.autoRenewal),
       status: subData.status || 'Active',
     }
-    setSubscriptions((prev) => [newSub, ...prev])
+    setAndPersist('subscriptions', [newSub, ...stateRefs.current.subscriptions])
     showToast(`Subscription "${newSub.name}" added!`)
   }
 
   const updateSubscription = (id, updated) => {
-    setSubscriptions((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, ...updated, amount: parseFloat(updated.amount) || s.amount } : s))
+    setAndPersist(
+      'subscriptions',
+      stateRefs.current.subscriptions.map((s) =>
+        s.id === id ? { ...s, ...updated, amount: parseFloat(updated.amount) || s.amount } : s
+      )
     )
     showToast('Subscription updated.')
   }
 
   const deleteSubscription = (id) => {
-    const target = subscriptions.find((s) => s.id === id)
-    setSubscriptions((prev) => prev.filter((s) => s.id !== id))
+    const target = stateRefs.current.subscriptions.find((s) => s.id === id)
+    setAndPersist(
+      'subscriptions',
+      stateRefs.current.subscriptions.filter((s) => s.id !== id)
+    )
     showToast(`Subscription "${target?.name || 'Item'}" deleted.`, 'info')
   }
 
   const toggleSubscriptionStatus = (id, nextStatus) => {
-    setSubscriptions((prev) =>
-      prev.map((s) => (s.id === id ? { ...s, status: nextStatus } : s))
+    setAndPersist(
+      'subscriptions',
+      stateRefs.current.subscriptions.map((s) => (s.id === id ? { ...s, status: nextStatus } : s))
     )
     showToast(`Subscription status set to ${nextStatus}.`)
   }
@@ -1137,6 +1284,10 @@ export const FinanceProvider = ({ children }) => {
     deleteSubscription,
     toggleSubscriptionStatus,
     metrics,
+    financeLoading,
+    syncStatus,
+    syncError,
+    retrySync,
     EXPENSE_CATEGORIES,
     INCOME_CATEGORIES,
     PAYMENT_METHODS,
@@ -1166,6 +1317,29 @@ export const FinanceProvider = ({ children }) => {
             <span className="w-2 h-2 rounded-full bg-current" />
             <span>{toast.message}</span>
           </div>
+        </div>
+      )}
+      {/* Cloud Sync Status Indicator (Saving / Failed with Retry) */}
+      {(syncStatus === 'saving' || syncStatus === 'error') && (
+        <div className="fixed bottom-5 left-5 z-50 animate-in fade-in duration-200">
+          {syncStatus === 'saving' ? (
+            <div className="px-3.5 py-2 rounded-xl border border-primary/30 bg-card/90 text-xs text-text-secondary flex items-center gap-2 shadow-lg backdrop-blur-md">
+              <span className="w-2 h-2 rounded-full bg-secondary animate-pulse" />
+              <span>Saving to cloud...</span>
+            </div>
+          ) : (
+            <div className="px-3.5 py-2 rounded-xl border border-danger/40 bg-danger/15 text-xs text-danger flex items-center gap-2.5 shadow-lg backdrop-blur-md">
+              <span className="w-2 h-2 rounded-full bg-danger" />
+              <span>{syncError || 'Cloud sync failed'}</span>
+              <button
+                type="button"
+                onClick={retrySync}
+                className="px-2 py-0.5 rounded-md bg-danger/20 hover:bg-danger/30 font-semibold underline"
+              >
+                Retry
+              </button>
+            </div>
+          )}
         </div>
       )}
     </FinanceContext.Provider>

@@ -1,41 +1,31 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { PieChart, ArrowRight, AlertTriangle, CheckCircle2, PiggyBank } from 'lucide-react'
-
-const BUDGET_ENVELOPES = [
-  {
-    category: 'Food & Dining',
-    spent: 11200,
-    limit: 14000,
-    status: 'warning',
-    statusLabel: '80% Threshold (Spending Warning)',
-  },
-  {
-    category: 'Shopping & Apparel',
-    spent: 4100,
-    limit: 8000,
-    status: 'progress',
-    statusLabel: '51% Progress (On Track)',
-  },
-  {
-    category: 'Groceries & Household',
-    spent: 8400,
-    limit: 12000,
-    status: 'normal',
-    statusLabel: '70% Allocation (Healthy)',
-  },
-  {
-    category: 'Utilities & Power',
-    spent: 4800,
-    limit: 6000,
-    status: 'warning',
-    statusLabel: '80% Threshold (Warning)',
-  },
-]
+import { PieChart, ArrowRight, PiggyBank } from 'lucide-react'
+import { useFinance } from '../../context'
 
 export const BudgetProgressWidget = () => {
+  const { budgets, metrics, activePeriod } = useFinance()
+
+  const envelopes = useMemo(() => {
+    const spentMap = metrics.periodCategorySpending || {}
+    return Object.entries(budgets || {})
+      .map(([category, item]) => {
+        const limit = Number(item?.limit || 0)
+        const spent = Number(spentMap[category] || 0)
+        const percent = limit > 0 ? Math.round((spent / limit) * 100) : 0
+        let statusLabel = 'Within Limit (<50%)'
+        if (percent >= 100) statusLabel = '100% Limit Reached / Exceeded'
+        else if (percent >= 80) statusLabel = '80% Threshold (Spending Warning)'
+        else if (percent >= 50) statusLabel = '50% Progress (On Track)'
+        return { category, spent, limit, percent, statusLabel }
+      })
+      .filter((e) => e.limit > 0)
+      .sort((a, b) => b.percent - a.percent)
+      .slice(0, 4)
+  }, [budgets, metrics.periodCategorySpending])
+
   return (
-    <div className="rounded-2xl bg-card border border-border p-5 sm:p-6 shadow-card space-y-4 flex flex-col justify-between">
+    <div className="rounded-2xl bg-card border border-border p-5 sm:p-6 shadow-card space-y-4 flex flex-col justify-between h-full">
       {/* Header */}
       <div className="flex items-center justify-between pb-3 border-b border-border/70">
         <div>
@@ -43,7 +33,7 @@ export const BudgetProgressWidget = () => {
             Budget Envelopes & Limits
           </h3>
           <p className="text-xs text-text-secondary mt-0.5">
-            50% / 80% / 100% automated milestone tracking
+            50% / 80% / 100% tracking for {activePeriod?.label}
           </p>
         </div>
         <Link
@@ -56,62 +46,83 @@ export const BudgetProgressWidget = () => {
       </div>
 
       {/* Envelope Progress Bars */}
-      <div className="space-y-4">
-        {BUDGET_ENVELOPES.map((env, idx) => {
-          const percent = Math.round((env.spent / env.limit) * 100)
-          const isWarning = percent >= 80
+      {envelopes.length === 0 ? (
+        <div className="flex-1 flex flex-col items-center justify-center py-8 text-center text-xs text-text-muted">
+          <PieChart className="w-7 h-7 mb-2 opacity-40" />
+          <p>No active budget envelopes configured.</p>
+          <Link to="/budget" className="text-secondary hover:underline mt-1 font-medium">
+            Set up budgets →
+          </Link>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          {envelopes.map((env) => {
+            const isDanger = env.percent >= 100
+            const isWarning = env.percent >= 80
+            const barWidth = Math.min(100, env.percent)
 
-          return (
-            <div key={idx} className="space-y-1.5">
-              <div className="flex items-center justify-between text-xs">
-                <span className="font-semibold text-text-primary">{env.category}</span>
-                <span className="text-text-secondary">
-                  ₹{env.spent.toLocaleString('en-IN')}{' '}
-                  <span className="text-text-muted">/ ₹{env.limit.toLocaleString('en-IN')}</span>
-                </span>
-              </div>
+            return (
+              <div key={env.category} className="space-y-1.5">
+                <div className="flex items-center justify-between text-xs">
+                  <span className="font-semibold text-text-primary">{env.category}</span>
+                  <span className="text-text-secondary">
+                    ₹{env.spent.toLocaleString('en-IN')}{' '}
+                    <span className="text-text-muted">/ ₹{env.limit.toLocaleString('en-IN')}</span>
+                  </span>
+                </div>
 
-              {/* Progress bar */}
-              <div className="w-full bg-border rounded-full h-2 overflow-hidden">
-                <div
-                  className={`h-full rounded-full transition-all duration-300 ${
-                    isWarning
-                      ? 'bg-warning'
-                      : percent >= 50
-                      ? 'bg-primary'
-                      : 'bg-emerald-500'
-                  }`}
-                  style={{ width: `${percent}%` }}
-                />
-              </div>
+                {/* Progress bar */}
+                <div className="w-full bg-border rounded-full h-2 overflow-hidden">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${
+                      isDanger
+                        ? 'bg-danger'
+                        : isWarning
+                        ? 'bg-warning'
+                        : env.percent >= 50
+                        ? 'bg-primary'
+                        : 'bg-emerald-500'
+                    }`}
+                    style={{ width: `${barWidth}%` }}
+                  />
+                </div>
 
-              <div className="flex items-center justify-between text-[10px]">
-                <span className={isWarning ? 'text-warning font-semibold' : 'text-text-muted'}>
-                  {env.statusLabel}
-                </span>
-                <span className="font-mono text-text-muted">{percent}%</span>
+                <div className="flex items-center justify-between text-[10px]">
+                  <span
+                    className={
+                      isDanger
+                        ? 'text-danger font-semibold'
+                        : isWarning
+                        ? 'text-warning font-semibold'
+                        : 'text-text-muted'
+                    }
+                  >
+                    {env.statusLabel}
+                  </span>
+                  <span className="font-mono text-text-muted">{env.percent}%</span>
+                </div>
               </div>
-            </div>
-          )
-        })}
-      </div>
+            )
+          })}
+        </div>
+      )}
 
       {/* Savings Milestone Quick Card */}
       <div className="p-3.5 rounded-xl bg-background/80 border border-border/80 flex items-center justify-between">
-        <div className="flex items-center gap-2.5">
+        <div className="flex items-center gap-2.5 text-xs">
           <div className="w-8 h-8 rounded-lg bg-emerald-500/15 text-emerald-400 flex items-center justify-center">
             <PiggyBank className="w-4 h-4" />
           </div>
           <div>
-            <span className="text-xs font-bold text-text-primary block">Emergency Fund</span>
-            <span className="text-[10px] text-text-muted">₹1,80,000 / ₹2,50,000 (72%)</span>
+            <p className="font-semibold text-text-primary">Savings Goals Progress</p>
+            <p className="text-[10px] text-text-muted">
+              ₹{metrics.totalAmountSaved.toLocaleString('en-IN')} saved of ₹
+              {metrics.totalSavingsTarget.toLocaleString('en-IN')} ({metrics.overallGoalCompletionPercent}%)
+            </p>
           </div>
         </div>
-        <Link
-          to="/savings"
-          className="text-xs font-semibold text-emerald-400 hover:underline"
-        >
-          View Goal →
+        <Link to="/savings" className="text-[11px] font-semibold text-secondary hover:underline">
+          Goals →
         </Link>
       </div>
     </div>

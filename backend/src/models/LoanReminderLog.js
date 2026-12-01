@@ -33,6 +33,12 @@ const loanReminderLogSchema = new mongoose.Schema(
       required: true,
       trim: true
     },
+    scheduledDate: {
+      type: String,
+      trim: true,
+      index: true,
+      default: ''
+    },
     reminderStage: {
       type: String,
       required: true,
@@ -41,7 +47,7 @@ const loanReminderLogSchema = new mongoose.Schema(
     status: {
       type: String,
       required: true,
-      enum: ['reserved', 'sent', 'failed'],
+      enum: ['reserved', 'webhook_accepted', 'processing', 'sent', 'failed'],
       default: 'reserved',
       index: true
     },
@@ -53,8 +59,16 @@ const loanReminderLogSchema = new mongoose.Schema(
       type: Date,
       default: Date.now
     },
+    acceptedAt: {
+      type: Date,
+      default: null
+    },
     sentAt: {
       type: Date,
+      default: null
+    },
+    externalMessageId: {
+      type: String,
       default: null
     },
     error: {

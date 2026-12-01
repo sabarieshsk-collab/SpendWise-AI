@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import bcrypt from 'bcryptjs';
-import { generateToken, verifyToken } from '../src/utils/token.js';
+import { generateToken, verifyToken, sendTokenCookie, clearTokenCookie } from '../src/utils/token.js';
 
 test('Auth Unit Tests', async (t) => {
   await t.test('JWT token generation and verification', () => {
@@ -35,5 +35,40 @@ test('Auth Unit Tests', async (t) => {
     assert.equal(emailRegex.test('invalid-email'), false);
     assert.equal(emailRegex.test('user@domain'), false);
     assert.equal(emailRegex.test('@missinguser.com'), false);
+  });
+
+  await t.test('Cookie options use SameSite=None + Secure in production and matching clear options', () => {
+    const origEnv = process.env.NODE_ENV;
+    try {
+      process.env.NODE_ENV = 'production';
+      const setCalls = [];
+      const clearCalls = [];
+      const mockRes = {
+        cookie: (name, val, opts) => setCalls.push({ name, val, opts }),
+        clearCookie: (name, opts) => clearCalls.push({ name, opts })
+      };
+
+      sendTokenCookie(mockRes, 'jwt-123');
+      clearTokenCookie(mockRes);
+
+      assert.equal(setCalls[0].opts.httpOnly, true);
+      assert.equal(setCalls[0].opts.secure, true);
+      assert.equal(setCalls[0].opts.sameSite, 'none');
+
+      assert.equal(clearCalls[0].opts.httpOnly, true);
+      assert.equal(clearCalls[0].opts.secure, true);
+      assert.equal(clearCalls[0].opts.sameSite, 'none');
+
+      process.env.NODE_ENV = 'development';
+      sendTokenCookie(mockRes, 'jwt-456');
+      clearTokenCookie(mockRes);
+
+      assert.equal(setCalls[1].opts.httpOnly, true);
+      assert.equal(setCalls[1].opts.secure, false);
+      assert.equal(setCalls[1].opts.sameSite, 'lax');
+      assert.equal(clearCalls[1].opts.sameSite, 'lax');
+    } finally {
+      process.env.NODE_ENV = origEnv;
+    }
   });
 });

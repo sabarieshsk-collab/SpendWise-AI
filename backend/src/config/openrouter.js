@@ -35,9 +35,14 @@ export const getOpenRouterClient = () => {
     throw new Error('OPENROUTER_API_KEY is not configured in backend/.env')
   }
 
+  const parsedTimeout = Number(process.env.OPENROUTER_TIMEOUT_MS)
+  const timeout = Number.isFinite(parsedTimeout) && parsedTimeout > 0 ? parsedTimeout : 30000
+
   return new OpenAI({
-    baseURL: 'https://openrouter.ai/api/v1',
+    baseURL: process.env.OPENROUTER_BASE_URL || 'https://openrouter.ai/api/v1',
     apiKey: process.env.OPENROUTER_API_KEY.trim(),
+    timeout,
+    maxRetries: 1,
     defaultHeaders: {
       'HTTP-Referer': process.env.FRONTEND_ORIGIN || 'http://localhost:3000',
       'X-Title': 'SpendWise AI Financial Assistant',

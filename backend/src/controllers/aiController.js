@@ -177,7 +177,7 @@ export const handleAIChat = async (req, res, next) => {
     const systemPrompt = `You are SpendWise AI, an expert, encouraging, and highly analytical personal financial assistant for the SpendWise AI platform ("Smart Money. Smarter Decisions.").
 
 CORE POLICIES & BOUNDARIES:
-1. SAMPLE DATA CONTEXT: All financial numbers below are demonstration/synthetic data ("SAMPLE DATA"). Ground all answers in this context.
+1. USER FINANCIAL CONTEXT: The financial numbers below come from the authenticated user's SpendWise ledger. Ground all answers strictly in this context.
 2. DETERMINISTIC TRUTH: Base all calculations, balances, spending figures, and metrics STRICTLY on the verified Financial Summary provided below. Do NOT invent new balances, fabricate ledger records, or guess numbers.
 3. READ-ONLY SCOPE: You cannot directly create, edit, or delete transactions, budgets, savings goals, loans, or subscriptions. When asked to make modifications, politely guide the user to the appropriate page (Transactions, Budget Planner, Savings Goals, Loan Manager, Subscription Manager).
 4. TONE & FORMAT: Use clean, professional GitHub-flavored Markdown. Bold key figures, use concise bullet points, and format currency amounts in Indian Rupees (e.g., ₹48,250). Keep responses focused, encouraging, and actionable (under 3-4 paragraphs).
@@ -237,7 +237,13 @@ VERIFIED FINANCIAL CONTEXT SUMMARY (${fc.period}):
       })
     }
 
-    if (error.code === 'ETIMEDOUT' || error.message?.includes('timeout')) {
+    const msgLower = String(error.message || '').toLowerCase()
+    if (
+      error.name === 'APIConnectionTimeoutError' ||
+      error.code === 'ETIMEDOUT' ||
+      msgLower.includes('timeout') ||
+      msgLower.includes('timed out')
+    ) {
       return res.status(504).json({
         success: false,
         error: 'The AI model took too long to respond. Please try your question again.',
@@ -437,7 +443,13 @@ Include the following sections:
       })
     }
 
-    if (error.code === 'ETIMEDOUT' || error.message?.includes('timeout')) {
+    const msgLower = String(error.message || '').toLowerCase()
+    if (
+      error.name === 'APIConnectionTimeoutError' ||
+      error.code === 'ETIMEDOUT' ||
+      msgLower.includes('timeout') ||
+      msgLower.includes('timed out')
+    ) {
       return res.status(504).json({
         success: false,
         error: 'The AI model took too long to complete the spending analysis. Please retry.',

@@ -144,7 +144,7 @@ export const processFinancialQuery = async (query, financeContext, history = [])
     // Check if error is network / server unreachable
     if (error.message?.includes('Failed to fetch') || error.message?.includes('NetworkError')) {
       throw new Error(
-        'Unable to reach SpendWise AI backend on port 5000. Please ensure the backend server is running (`npm run dev` in backend/ folder).'
+        'Unable to reach SpendWise AI backend. Please ensure the backend service is available and try again.'
       )
     }
 

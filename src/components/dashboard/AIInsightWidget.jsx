@@ -1,10 +1,66 @@
-import React from 'react'
+import React, { useMemo } from 'react'
 import { Link } from 'react-router-dom'
-import { Sparkles, TrendingDown, Lightbulb, ArrowRight, Bot, CheckCircle2 } from 'lucide-react'
+import { TrendingDown, Lightbulb, ArrowRight, Bot, CheckCircle2, AlertTriangle } from 'lucide-react'
+import { useFinance } from '../../context'
 
 export const AIInsightWidget = () => {
+  const { metrics, budgets, loans, activePeriod } = useFinance()
+
+  const insights = useMemo(() => {
+    const items = []
+
+    // 1. Highest category or budget threshold alert
+    const spentMap = metrics.periodCategorySpending || {}
+    const topCategoryEntry = Object.entries(spentMap).sort((a, b) => b[1] - a[1])[0]
+    if (topCategoryEntry && topCategoryEntry[1] > 0) {
+      const [cat, spent] = topCategoryEntry
+      const limit = Number(budgets?.[cat]?.limit || 0)
+      const pct = limit > 0 ? Math.round((spent / limit) * 100) : null
+      items.push({
+        title: `Top Spend: ${cat}`,
+        badge: pct !== null ? `${pct}% OF BUDGET` : 'HIGHEST OUTFLOW',
+        badgeClass:
+          pct !== null && pct >= 80
+            ? 'bg-warning/15 text-warning'
+            : 'bg-primary/15 text-secondary',
+        icon: pct !== null && pct >= 80 ? AlertTriangle : TrendingDown,
+        iconClass: pct !== null && pct >= 80 ? 'text-warning' : 'text-secondary',
+        description:
+          limit > 0
+            ? `You spent ₹${spent.toLocaleString('en-IN')} in ${cat} out of your ₹${limit.toLocaleString('en-IN')} budget for ${activePeriod?.label}.`
+            : `You spent ₹${spent.toLocaleString('en-IN')} in ${cat} during ${activePeriod?.label}.`,
+      })
+    }
+
+    // 2. Debt / Savings summary
+    const activeLoans = loans.filter((l) => Number(l.balance) > 0)
+    if (activeLoans.length > 0) {
+      items.push({
+        title: `${activeLoans.length} Active Loan Obligation${activeLoans.length > 1 ? 's' : ''}`,
+        badge: `EMI ₹${metrics.monthlyEMICommitment.toLocaleString('en-IN')}/MO`,
+        badgeClass: 'bg-rose-500/15 text-rose-400',
+        icon: Lightbulb,
+        iconClass: 'text-warning',
+        description: `Total outstanding debt is ₹${metrics.totalLoanOutstanding.toLocaleString('en-IN')}. Keep EMI payments on schedule to avoid overdue alerts.`,
+      })
+    } else if (metrics.periodIncome > 0) {
+      const savings = metrics.periodIncome - metrics.periodExpenses
+      const rate = Math.round((savings / metrics.periodIncome) * 100)
+      items.push({
+        title: 'Period Cashflow Retention',
+        badge: `${rate}% SAVED`,
+        badgeClass: savings >= 0 ? 'bg-success/15 text-success' : 'bg-danger/15 text-danger',
+        icon: Lightbulb,
+        iconClass: 'text-success',
+        description: `Net savings for ${activePeriod?.label} is ₹${savings.toLocaleString('en-IN')} from ₹${metrics.periodIncome.toLocaleString('en-IN')} in income.`,
+      })
+    }
+
+    return items
+  }, [metrics, budgets, loans, activePeriod])
+
   return (
-    <div className="rounded-2xl bg-gradient-to-br from-card via-card to-sidebar border border-primary/30 p-5 sm:p-6 shadow-card space-y-4 relative overflow-hidden">
+    <div className="rounded-2xl bg-gradient-to-br from-card via-card to-sidebar border border-primary/30 p-5 sm:p-6 shadow-card space-y-4 relative overflow-hidden h-full flex flex-col justify-between">
       <div className="absolute -top-12 -right-12 w-36 h-36 bg-primary/20 rounded-full blur-2xl pointer-events-none" />
 
       {/* Header */}
@@ -17,7 +73,7 @@ export const AIInsightWidget = () => {
             <h3 className="text-base font-bold text-text-primary tracking-tight">
               AI Financial Co-Pilot
             </h3>
-            <span className="text-[10px] text-secondary font-semibold">Autonomous Intelligence Briefing</span>
+            <span className="text-[10px] text-secondary font-semibold">Live Ledger Summary</span>
           </div>
         </div>
 
@@ -31,47 +87,44 @@ export const AIInsightWidget = () => {
       </div>
 
       {/* Insight Items */}
-      <div className="space-y-3">
-        {/* Insight 1: Spending Anomaly */}
-        <div className="p-3.5 rounded-xl bg-background/80 border border-border/80 space-y-1 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-semibold text-text-primary">
-              <TrendingDown className="w-3.5 h-3.5 text-success" />
-              <span>Dining Out Optimization Detected</span>
-            </span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-success/15 text-success">
-              +₹4,200 SURPLUS
-            </span>
-          </div>
-          <p className="text-text-secondary leading-relaxed">
-            Your dining out expenses dropped 18% compared to the prior 3-week average. Allocate this surplus directly to your Emergency Reserve to reach 80% completion early.
-          </p>
+      {insights.length === 0 ? (
+        <div className="py-6 text-center text-xs text-text-muted space-y-2">
+          <p>Add transactions, budgets, or loans to generate live financial insights.</p>
+          <Link to="/ai-spending-analyzer" className="text-secondary hover:underline inline-block font-medium">
+            Open AI Spending Analyzer →
+          </Link>
         </div>
-
-        {/* Insight 2: Subscription Leak */}
-        <div className="p-3.5 rounded-xl bg-background/80 border border-border/80 space-y-1 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="flex items-center gap-1.5 font-semibold text-text-primary">
-              <Lightbulb className="w-3.5 h-3.5 text-warning" />
-              <span>Duplicate Streaming Subscriptions</span>
-            </span>
-            <span className="px-1.5 py-0.2 rounded text-[9px] font-bold bg-warning/15 text-warning">
-              ACTION SUGGESTED
-            </span>
-          </div>
-          <p className="text-text-secondary leading-relaxed">
-            SpendWise detected overlapping media passes (₹649 + ₹899). Consolidating into an annual family plan could save up to ₹4,800 annually.
-          </p>
+      ) : (
+        <div className="space-y-3">
+          {insights.map((item, idx) => {
+            const Icon = item.icon
+            return (
+              <div key={idx} className="p-3.5 rounded-xl bg-background/80 border border-border/80 space-y-1 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="flex items-center gap-1.5 font-semibold text-text-primary truncate">
+                    <Icon className={`w-3.5 h-3.5 shrink-0 ${item.iconClass}`} />
+                    <span className="truncate">{item.title}</span>
+                  </span>
+                  <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold shrink-0 ${item.badgeClass}`}>
+                    {item.badge}
+                  </span>
+                </div>
+                <p className="text-text-secondary leading-relaxed">{item.description}</p>
+              </div>
+            )
+          })}
         </div>
-      </div>
+      )}
 
-      {/* Bottom Health Indicator */}
+      {/* Bottom Link */}
       <div className="pt-2 border-t border-border/60 flex items-center justify-between text-xs text-text-muted">
         <span className="flex items-center gap-1 text-success">
           <CheckCircle2 className="w-3.5 h-3.5" />
-          <span>Overall Portfolio Health Score: 94/100 (Optimal)</span>
+          <span>Budget Utilization: {metrics.overallUtilization}%</span>
         </span>
-        <span className="text-[10px] text-text-muted">Updated: Today, 10:45 AM</span>
+        <Link to="/ai-spending-analyzer" className="text-[10px] text-secondary hover:underline font-medium">
+          Run Deep Analysis →
+        </Link>
       </div>
     </div>
   )

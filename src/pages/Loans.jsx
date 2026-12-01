@@ -214,11 +214,10 @@ export const Loans = () => {
                               {loan.name}
                             </h3>
                             <span
-                              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${
-                                isPaidOff
-                                  ? 'text-success bg-success/10 border-success/30'
-                                  : 'text-secondary bg-primary/10 border-primary/20'
-                              }`}
+                              className={`px-2 py-0.5 rounded text-[10px] font-bold border ${isPaidOff
+                                ? 'text-success bg-success/10 border-success/30'
+                                : 'text-secondary bg-primary/10 border-primary/20'
+                                }`}
                             >
                               {isPaidOff ? 'Paid Off 🎉' : loan.loanType}
                             </span>
@@ -286,9 +285,8 @@ export const Loans = () => {
                     {/* Repayment Progress Bar */}
                     <div className="w-full bg-border rounded-full h-2.5 overflow-hidden my-2">
                       <div
-                        className={`h-full rounded-full transition-all duration-500 ${
-                          isPaidOff ? 'bg-emerald-400' : 'bg-success'
-                        }`}
+                        className={`h-full rounded-full transition-all duration-500 ${isPaidOff ? 'bg-emerald-400' : 'bg-success'
+                          }`}
                         style={{ width: `${percentRepaid}%` }}
                       />
                     </div>
@@ -363,13 +361,12 @@ export const Loans = () => {
                                     <span className="font-semibold text-success">
                                       ₹{r.amount.toLocaleString('en-IN')}
                                     </span>
-                                    <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${
-                                      r.paymentType === 'EMI'
-                                        ? 'bg-primary/10 text-secondary border-primary/20'
-                                        : r.paymentType === 'PREPAYMENT'
+                                    <span className={`px-1.5 py-0.2 rounded text-[9px] font-bold border ${r.paymentType === 'EMI'
+                                      ? 'bg-primary/10 text-secondary border-primary/20'
+                                      : r.paymentType === 'PREPAYMENT'
                                         ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/20'
                                         : 'bg-amber-500/10 text-amber-400 border-amber-500/20'
-                                    }`}>
+                                      }`}>
                                       {r.paymentType || 'EMI'}
                                     </span>
                                   </div>

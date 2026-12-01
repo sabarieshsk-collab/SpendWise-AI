@@ -10,74 +10,20 @@ import {
   CreditCard,
 } from 'lucide-react'
 
-const INITIAL_TRANSACTIONS = [
-  {
-    id: 'tx-1',
-    description: 'TechCorp Solutions Ltd.',
-    category: 'Salary & Earnings',
-    type: 'income',
-    amount: 120000,
-    date: 'Nov 01, 2026',
-    account: 'HDFC Priority A/c',
-  },
-  {
-    id: 'tx-2',
-    description: 'Nature Fresh Organic Mart',
-    category: 'Groceries & Household',
-    type: 'expense',
-    amount: 3450,
-    date: 'Today, 2:15 PM',
-    account: 'Credit Card •••• 4291',
-  },
-  {
-    id: 'tx-3',
-    description: 'Bistro Verde Dining',
-    category: 'Food & Dining',
-    type: 'expense',
-    amount: 1850,
-    date: 'Yesterday, 8:40 PM',
-    account: 'UPI - GPay',
-  },
-  {
-    id: 'tx-4',
-    description: 'Cloud Workspace & AI Suite',
-    category: 'Subscription',
-    type: 'expense',
-    amount: 1499,
-    date: 'Nov 12, 2026',
-    account: 'Credit Card •••• 4291',
-  },
-  {
-    id: 'tx-5',
-    description: 'Freelance Design Retainer',
-    category: 'Consulting',
-    type: 'income',
-    amount: 25000,
-    date: 'Nov 10, 2026',
-    account: 'ICICI Bank A/c',
-  },
-  {
-    id: 'tx-6',
-    description: 'Metropolitan Electricity Board',
-    category: 'Utilities & Bills',
-    type: 'expense',
-    amount: 2840,
-    date: 'Nov 08, 2026',
-    account: 'Net Banking',
-  },
-]
-
-export const RecentTransactionsTable = ({ transactions = INITIAL_TRANSACTIONS }) => {
+export const RecentTransactionsTable = ({ transactions = [] }) => {
   const [filterType, setFilterType] = useState('all') // 'all' | 'income' | 'expense'
   const [searchTerm, setSearchTerm] = useState('')
 
-  const filtered = transactions.filter((tx) => {
-    const matchesType = filterType === 'all' || tx.type === filterType
-    const matchesSearch =
-      tx.description.toLowerCase().includes(searchTerm.toLowerCase()) ||
-      tx.category.toLowerCase().includes(searchTerm.toLowerCase())
-    return matchesType && matchesSearch
-  })
+  const filtered = [...transactions]
+    .sort((a, b) => String(b.date || '').localeCompare(String(a.date || '')))
+    .filter((tx) => {
+      const matchesType = filterType === 'all' || tx.type === filterType
+      const matchesSearch =
+        (tx.description || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+        (tx.category || '').toLowerCase().includes(searchTerm.toLowerCase())
+      return matchesType && matchesSearch
+    })
+    .slice(0, 6)
 
   return (
     <div className="rounded-2xl bg-card border border-border p-5 sm:p-6 shadow-card space-y-4">

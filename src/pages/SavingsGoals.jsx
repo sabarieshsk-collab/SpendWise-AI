@@ -73,8 +73,11 @@ export const SavingsGoals = () => {
   // Calculate days remaining until target date
   const getDaysRemaining = (targetDateStr) => {
     if (!targetDateStr) return null
-    const target = new Date(targetDateStr)
-    const today = new Date('2026-11-19') // using current app simulated date
+    const [y, m, d] = targetDateStr.split('-').map(Number)
+    const target = y && m && d ? new Date(y, m - 1, d) : new Date(targetDateStr)
+    if (isNaN(target.getTime())) return null
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
     const diffTime = target - today
     const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24))
     return diffDays

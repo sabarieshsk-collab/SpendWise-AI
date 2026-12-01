@@ -5,6 +5,18 @@ const BACKEND_URL = (
 
 const API_URL = `${BACKEND_URL}/api/finance`;
 
+const parseJsonSafe = async (response) => {
+    const contentType = response.headers.get('content-type') || '';
+    if (!contentType.includes('application/json')) {
+        return {};
+    }
+    try {
+        return await response.json();
+    } catch {
+        return {};
+    }
+};
+
 /**
  * Fetch the authenticated user's financial data.
  */
@@ -17,10 +29,10 @@ export const getFinance = async () => {
         credentials: 'include',
     });
 
-    const data = await response.json();
+    const data = await parseJsonSafe(response);
 
     if (!response.ok) {
-        const error = new Error(data.message || 'Failed to fetch financial data.');
+        const error = new Error(data.message || `Failed to fetch financial data (HTTP ${response.status}).`);
         error.status = response.status;
         throw error;
     }
@@ -30,21 +42,27 @@ export const getFinance = async () => {
 
 /**
  * Save or update the authenticated user's financial data.
+ * Supports partial resource updates (e.g. { transactions }, { loans }, etc.).
  */
-export const updateFinance = async (financeData) => {
+export const updateFinance = async (financeData, options = {}) => {
+    const body = JSON.stringify(financeData);
+    // Browser fetch keepalive has a 64KB payload limit; only enable below 60KB
+    const useKeepalive = Boolean(options.keepalive) && body.length < 60000;
+
     const response = await fetch(API_URL, {
         method: 'PUT',
         headers: {
             'Content-Type': 'application/json',
         },
         credentials: 'include',
-        body: JSON.stringify(financeData),
+        body,
+        ...(useKeepalive ? { keepalive: true } : {}),
     });
 
-    const data = await response.json();
+    const data = await parseJsonSafe(response);
 
     if (!response.ok) {
-        const error = new Error(data.message || 'Failed to save financial data.');
+        const error = new Error(data.message || `Failed to save financial data (HTTP ${response.status}).`);
         error.status = response.status;
         throw error;
     }

@@ -1,5 +1,16 @@
 
 import mongoose from 'mongoose'
+import dns from 'node:dns'
+
+// Prefer the OS default DNS resolver; allow optional override via DNS_SERVERS env var
+if (process.env.DNS_SERVERS) {
+  const customServers = process.env.DNS_SERVERS.split(',')
+    .map((s) => s.trim())
+    .filter(Boolean)
+  if (customServers.length > 0) {
+    dns.setServers(customServers)
+  }
+}
 
 let isConnected = false
 

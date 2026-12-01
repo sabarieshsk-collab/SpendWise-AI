@@ -13,8 +13,8 @@ export const DashboardHeader = ({
       {/* Title & Greeting */}
       <div>
         <div className="flex items-center gap-2 mb-1">
-          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-primary/20 text-secondary border border-primary/30 uppercase tracking-wider">
-            Sample Demonstration Data
+          <span className="px-2 py-0.5 rounded text-[10px] font-bold bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 uppercase tracking-wider">
+            Live Account Data
           </span>
           <span className="hidden sm:inline-flex items-center gap-1 text-[11px] text-text-muted">
             <Sparkles className="w-3 h-3 text-secondary" />

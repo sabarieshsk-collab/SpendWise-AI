@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useMemo } from 'react'
 import DashboardHeader from '../components/dashboard/DashboardHeader'
 import SummaryCards from '../components/dashboard/SummaryCards'
 import IncomeExpenseChart from '../components/dashboard/IncomeExpenseChart'
@@ -8,105 +8,160 @@ import BudgetProgressWidget from '../components/dashboard/BudgetProgressWidget'
 import RecentTransactionsTable from '../components/dashboard/RecentTransactionsTable'
 import UpcomingBillsWidget from '../components/dashboard/UpcomingBillsWidget'
 import AddTransactionModal from '../components/dashboard/AddTransactionModal'
-import { Info, Sparkles } from 'lucide-react'
+import { Loader2, AlertCircle, RefreshCw } from 'lucide-react'
 import { useFinance } from '../context'
 
-// Monthly historical baseline dataset for interactive month selector demonstration
-const MONTHLY_DATASETS = {
-  nov: {
-    label: 'November 2026',
-    period: 'Current Month',
-    balance: '₹2,48,500',
-    income: '₹1,20,000',
-    expenses: '₹48,250',
-    savings: '₹71,750',
-    loans: '₹4,85,000',
-    subscriptions: '₹12,450',
-  },
-  oct: {
-    label: 'October 2026',
-    period: 'Past Cycle',
-    balance: '₹2,17,300',
-    income: '₹1,12,000',
-    expenses: '₹52,000',
-    savings: '₹60,000',
-    loans: '₹4,98,000',
-    subscriptions: '₹12,450',
-  },
-  sep: {
-    label: 'September 2026',
-    period: 'Past Cycle',
-    balance: '₹1,85,400',
-    income: '₹1,05,000',
-    expenses: '₹48,000',
-    savings: '₹57,000',
-    loans: '₹5,10,000',
-    subscriptions: '₹11,800',
-  },
-  aug: {
-    label: 'August 2026',
-    period: 'Past Cycle',
-    balance: '₹1,52,000',
-    income: '₹98,000',
-    expenses: '₹51,000',
-    savings: '₹47,000',
-    loans: '₹5,22,000',
-    subscriptions: '₹11,800',
-  },
-  jul: {
-    label: 'July 2026',
-    period: 'Past Cycle',
-    balance: '₹1,28,000',
-    income: '₹92,000',
-    expenses: '₹45,000',
-    savings: '₹47,000',
-    loans: '₹5,34,000',
-    subscriptions: '₹11,200',
-  },
-  jun: {
-    label: 'June 2026',
-    period: 'Past Cycle',
-    balance: '₹1,06,000',
-    income: '₹85,000',
-    expenses: '₹42,000',
-    savings: '₹43,000',
-    loans: '₹5,46,000',
-    subscriptions: '₹11,200',
-  },
+const formatPctChange = (current, previous) => {
+  if (!previous || previous <= 0) return { label: '—', type: 'neutral' }
+  const pct = Math.round(((current - previous) / previous) * 1000) / 10
+  return {
+    label: `${pct >= 0 ? '+' : ''}${pct}%`,
+    type: pct >= 0 ? 'positive' : 'negative',
+  }
 }
 
-const AVAILABLE_MONTHS = [
-  { id: 'nov', label: 'November 2026', period: 'Current' },
-  { id: 'oct', label: 'October 2026', period: 'Past' },
-  { id: 'sep', label: 'September 2026', period: 'Past' },
-  { id: 'aug', label: 'August 2026', period: 'Past' },
-  { id: 'jul', label: 'July 2026', period: 'Past' },
-  { id: 'jun', label: 'June 2026', period: 'Past' },
-]
-
 export const Dashboard = () => {
-  const { transactions, metrics, addTransaction } = useFinance()
-  const [selectedMonth, setSelectedMonth] = useState('nov')
+  const {
+    transactions,
+    loans,
+    subscriptions,
+    metrics,
+    BUDGET_PERIODS,
+    selectedPeriodId,
+    setSelectedPeriodId,
+    addTransaction,
+    financeLoading,
+    syncStatus,
+    syncError,
+    retrySync,
+  } = useFinance()
+
   const [isAddModalOpen, setIsAddModalOpen] = useState(false)
 
-  // Use dynamic shared metrics for current month, or historical dataset when exploring past months
-  const currentSummary =
-    selectedMonth === 'nov'
-      ? {
-          ...MONTHLY_DATASETS.nov,
-          income: `₹${metrics.periodIncome.toLocaleString('en-IN')}`,
-          expenses: `₹${metrics.periodExpenses.toLocaleString('en-IN')}`,
-          savings: `₹${(metrics.periodIncome - metrics.periodExpenses).toLocaleString('en-IN')}`,
+  const availableMonths = useMemo(
+    () =>
+      BUDGET_PERIODS.map((p) => ({
+        id: p.id,
+        label: p.label,
+        period: p.isCurrent ? 'Current' : 'Past',
+      })),
+    [BUDGET_PERIODS]
+  )
+
+  const currentSummary = useMemo(() => {
+    const periodSavings = metrics.periodIncome - metrics.periodExpenses
+    const savingsRateNum =
+      metrics.periodIncome > 0
+        ? Math.round((periodSavings / metrics.periodIncome) * 100)
+        : 0
+
+    // Calculate previous period income/expenses for real MoM deltas
+    const currentIndex = BUDGET_PERIODS.findIndex((p) => p.id === selectedPeriodId)
+    const prevPeriod = currentIndex >= 0 ? BUDGET_PERIODS[currentIndex + 1] : null
+    let prevIncome = 0
+    let prevExpenses = 0
+
+    if (prevPeriod) {
+      transactions.forEach((tx) => {
+        if (tx.date >= prevPeriod.startDate && tx.date <= prevPeriod.endDate) {
+          if (tx.type === 'income') prevIncome += tx.amount
+          else if (tx.type === 'expense') prevExpenses += tx.amount
         }
-      : MONTHLY_DATASETS[selectedMonth] || MONTHLY_DATASETS.nov
+      })
+    }
+
+    const incomeMoM = formatPctChange(metrics.periodIncome, prevIncome)
+    const expenseMoM = formatPctChange(metrics.periodExpenses, prevExpenses)
+    // Lower expenses vs prior month is positive
+    const expenseChangeType =
+      expenseMoM.type === 'neutral'
+        ? 'neutral'
+        : metrics.periodExpenses <= prevExpenses
+        ? 'positive'
+        : 'negative'
+
+    const activeLoans = loans.filter((l) => Number(l.balance) > 0)
+    const nextLoan = [...activeLoans]
+      .filter((l) => l.nextDueDate)
+      .sort((a, b) => a.nextDueDate.localeCompare(b.nextDueDate))[0]
+
+    const activeSubs = subscriptions.filter((s) => s.status === 'Active')
+    const nextSub = [...activeSubs]
+      .filter((s) => s.nextRenewalDate)
+      .sort((a, b) => a.nextRenewalDate.localeCompare(b.nextRenewalDate))[0]
+
+    const consumptionRatio =
+      metrics.periodIncome > 0
+        ? Math.round((metrics.periodExpenses / metrics.periodIncome) * 100)
+        : 0
+
+    return {
+      balance: `₹${metrics.netCashFlow.toLocaleString('en-IN')}`,
+      balanceBadge: metrics.netCashFlow >= 0 ? 'Positive' : 'Deficit',
+      balanceType: metrics.netCashFlow >= 0 ? 'positive' : 'negative',
+      balanceLabel: 'net cash flow',
+      balanceSubtext: `${metrics.totalTransactions} recorded transactions`,
+      income: `₹${metrics.periodIncome.toLocaleString('en-IN')}`,
+      incomeChange: incomeMoM.label,
+      incomeChangeType: incomeMoM.type,
+      incomeSubtext: 'Recorded period inflows',
+      expenses: `₹${metrics.periodExpenses.toLocaleString('en-IN')}`,
+      expenseChange: expenseMoM.label,
+      expenseChangeType,
+      expenseSubtext:
+        metrics.periodIncome > 0
+          ? `${consumptionRatio}% of period income`
+          : 'Recorded period outflows',
+      savings: `₹${periodSavings.toLocaleString('en-IN')}`,
+      savingsRate: `${savingsRateNum}%`,
+      savingsType: periodSavings >= 0 ? 'positive' : 'negative',
+      savingsSubtext: `₹${metrics.totalAmountSaved.toLocaleString('en-IN')} in goal pots`,
+      loans: `₹${metrics.totalLoanOutstanding.toLocaleString('en-IN')}`,
+      loansCountLabel: `${activeLoans.length} Active`,
+      loansSubtext: nextLoan
+        ? `Next EMI: ₹${Number(nextLoan.emi).toLocaleString('en-IN')} (${nextLoan.nextDueDate})`
+        : 'No active loan EMIs',
+      subscriptions: `₹${metrics.monthlyRecurringCost.toLocaleString('en-IN')}`,
+      subsCountLabel: `${activeSubs.length} Active`,
+      subsSubtext: nextSub
+        ? `Next: ${nextSub.name} (${nextSub.nextRenewalDate})`
+        : 'No active subscriptions',
+    }
+  }, [metrics, BUDGET_PERIODS, selectedPeriodId, transactions, loans, subscriptions])
+
+  if (financeLoading) {
+    return (
+      <div className="min-h-[60vh] flex flex-col items-center justify-center gap-3 text-text-secondary">
+        <Loader2 className="w-7 h-7 text-primary animate-spin" />
+        <span className="text-xs font-medium">Loading your financial overview...</span>
+      </div>
+    )
+  }
 
   return (
     <div className="space-y-6 animate-in fade-in duration-300 pb-10">
+      {syncStatus === 'error' && (
+        <div className="p-3.5 rounded-xl bg-danger/10 border border-danger/30 flex items-center justify-between gap-3 text-xs text-danger">
+          <div className="flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{syncError || 'Failed to sync financial records with the server.'}</span>
+          </div>
+          <button
+            type="button"
+            onClick={retrySync}
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-danger/20 hover:bg-danger/30 font-semibold"
+          >
+            <RefreshCw className="w-3 h-3" />
+            <span>Retry</span>
+          </button>
+        </div>
+      )}
+
       {/* 1. Header with Month Selector and Quick Add Action */}
       <DashboardHeader
-        selectedMonth={selectedMonth}
-        onMonthChange={setSelectedMonth}
-        availableMonths={AVAILABLE_MONTHS}
+        selectedMonth={selectedPeriodId}
+        onMonthChange={setSelectedPeriodId}
+        availableMonths={availableMonths}
         onAddTransaction={() => setIsAddModalOpen(true)}
       />
 
@@ -140,19 +195,6 @@ export const Dashboard = () => {
         </div>
         <div className="lg:col-span-4">
           <UpcomingBillsWidget />
-        </div>
-      </div>
-
-      {/* Demonstration Notice Footer */}
-      <div className="p-4 rounded-xl bg-card border border-border flex items-start gap-3 text-xs text-text-secondary">
-        <Info className="w-4 h-4 text-secondary shrink-0 mt-0.5" />
-        <div className="space-y-0.5 text-left">
-          <p className="font-semibold text-text-primary">
-            Demonstration Mode Active
-          </p>
-          <p className="leading-relaxed">
-            All balances, income statements, credit cards, loan figures, and transaction logs displayed are illustrative demonstration data. Real multi-account synchronization and database persistence will be integrated during backend development.
-          </p>
         </div>
       </div>
 
