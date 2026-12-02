@@ -4,25 +4,22 @@ import {
   ArrowDownLeft,
   ArrowUpRight,
   PiggyBank,
-  Landmark,
-  CreditCard,
   TrendingUp,
   TrendingDown,
-  Info,
 } from 'lucide-react'
 
 export const SummaryCards = ({ data }) => {
   const cards = [
     {
       id: 'balance',
-      title: 'Total Available Balance',
+      title: 'Total Balance',
       amount: data?.balance || '₹0',
-      change: data?.balanceBadge || 'All-Time',
+      change: data?.balanceBadge || 'Net Cashflow',
       changeType: data?.balanceType || 'neutral',
-      changeLabel: data?.balanceLabel || 'net cash flow',
+      changeLabel: data?.balanceLabel || 'all-time net',
       subtext: data?.balanceSubtext || 'Total income minus expenses',
       icon: Wallet,
-      iconColor: 'bg-primary/15 text-secondary border-primary/25',
+      featured: true,
     },
     {
       id: 'income',
@@ -33,7 +30,6 @@ export const SummaryCards = ({ data }) => {
       changeLabel: 'vs last month',
       subtext: data?.incomeSubtext || 'Recorded period inflows',
       icon: ArrowDownLeft,
-      iconColor: 'bg-success/15 text-success border-success/25',
     },
     {
       id: 'expenses',
@@ -44,94 +40,81 @@ export const SummaryCards = ({ data }) => {
       changeLabel: 'vs last month',
       subtext: data?.expenseSubtext || 'Recorded period outflows',
       icon: ArrowUpRight,
-      iconColor: 'bg-warning/15 text-warning border-warning/25',
     },
     {
       id: 'savings',
-      title: 'Period Net Savings',
+      title: 'Savings',
       amount: data?.savings || '₹0',
       change: data?.savingsRate || '0%',
       changeType: data?.savingsType || 'neutral',
       changeLabel: 'retention rate',
       subtext: data?.savingsSubtext || 'Income minus period expenses',
       icon: PiggyBank,
-      iconColor: 'bg-emerald-500/15 text-emerald-400 border-emerald-500/25',
-    },
-    {
-      id: 'loans',
-      title: 'Outstanding Loans',
-      amount: data?.loans || '₹0',
-      change: data?.loansCountLabel || '0 Active',
-      changeType: 'neutral',
-      changeLabel: 'loan facilities',
-      subtext: data?.loansSubtext || 'No active loan EMIs',
-      icon: Landmark,
-      iconColor: 'bg-rose-500/15 text-rose-400 border-rose-500/25',
-    },
-    {
-      id: 'subscriptions',
-      title: 'Recurring Expenses',
-      amount: data?.subscriptions || '₹0',
-      change: data?.subsCountLabel || '0 Active',
-      changeType: 'neutral',
-      changeLabel: 'monthly equivalent',
-      subtext: data?.subsSubtext || 'No active subscriptions',
-      icon: CreditCard,
-      iconColor: 'bg-indigo-500/15 text-indigo-400 border-indigo-500/25',
     },
   ]
 
   return (
-    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-3.5 sm:gap-4">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-12 gap-4">
       {cards.map((card) => {
         const Icon = card.icon
+        const colSpan = card.featured ? 'lg:col-span-4' : 'lg:col-span-3'
+        const isFirst = card.featured
         return (
           <div
             key={card.id}
-            className="rounded-2xl bg-card border border-border p-4 sm:p-4.5 flex flex-col justify-between transition-all duration-200 hover:border-slate-700 hover:shadow-card hover:-translate-y-0.5 group"
+            className={`${colSpan} rounded-xl border p-5 flex flex-col justify-between transition-colors duration-150 shadow-card ${
+              isFirst
+                ? 'bg-card border-secondary/40'
+                : 'bg-card border-border hover:bg-elevated/30'
+            }`}
           >
             <div>
-              {/* Header: Title and Icon */}
-              <div className="flex items-center justify-between gap-2 mb-2">
-                <span className="text-xs font-medium text-text-secondary truncate">
+              <div className="flex items-center justify-between gap-2 mb-3">
+                <span className="text-xs font-medium uppercase tracking-wider text-text-secondary">
                   {card.title}
                 </span>
                 <div
-                  className={`w-8 h-8 rounded-xl border flex items-center justify-center shrink-0 ${card.iconColor}`}
+                  className={`w-8 h-8 rounded-lg border flex items-center justify-center shrink-0 ${
+                    isFirst
+                      ? 'bg-secondary/15 text-secondary border-secondary/30'
+                      : 'bg-elevated text-primary border-border'
+                  }`}
                 >
                   <Icon className="w-4 h-4" />
                 </div>
               </div>
 
-              {/* Amount Display */}
-              <div className="text-xl font-extrabold tracking-tight text-text-primary">
+              <div
+                className={`font-serif tracking-tight text-text-primary tabular-nums ${
+                  isFirst ? 'text-3xl' : 'text-2xl'
+                }`}
+              >
                 {card.amount}
               </div>
             </div>
 
-            {/* Bottom Change Indicator */}
-            <div className="pt-2.5 mt-2.5 border-t border-border/60">
-              <div className="flex items-center gap-1.5 text-xs">
+            <div className="pt-3 mt-4 border-t border-border/70 flex items-center justify-between gap-2 text-xs">
+              <div className="flex items-center gap-1.5 min-w-0">
                 {card.changeType === 'positive' ? (
-                  <span className="inline-flex items-center text-success font-semibold text-[11px]">
+                  <span className="inline-flex items-center text-success font-semibold text-[11px] shrink-0">
                     <TrendingUp className="w-3 h-3 mr-0.5" />
                     {card.change}
                   </span>
                 ) : card.changeType === 'negative' ? (
-                  <span className="inline-flex items-center text-danger font-semibold text-[11px]">
+                  <span className="inline-flex items-center text-danger font-semibold text-[11px] shrink-0">
                     <TrendingDown className="w-3 h-3 mr-0.5" />
                     {card.change}
                   </span>
                 ) : (
-                  <span className="inline-flex items-center text-secondary font-semibold text-[11px]">
+                  <span className="inline-flex items-center text-secondary font-semibold text-[11px] shrink-0">
                     {card.change}
                   </span>
                 )}
-                <span className="text-[10px] text-text-muted truncate">
-                  {card.changeLabel}
-                </span>
+                <span className="text-[11px] text-text-muted truncate">{card.changeLabel}</span>
               </div>
-              <p className="text-[10px] text-text-muted mt-0.5 truncate">{card.subtext}</p>
+              <span className="text-[11px] text-text-muted truncate hidden xl:inline">
+                {card.subtext}
+              </span>
             </div>
           </div>
         )

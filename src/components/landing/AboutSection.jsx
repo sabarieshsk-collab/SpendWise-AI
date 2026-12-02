@@ -26,7 +26,7 @@ const pillars = [
     title: 'Intelligent Spending Analysis',
     description: 'Algorithmic diagnostics that continuously analyze expenditure patterns, detect merchant cost creeps, compare discretionary vs. essential outlays, and highlight realistic surplus opportunities.',
     icon: TrendingUp,
-    color: 'from-indigo-500/20 to-purple-500/20 text-indigo-400',
+    color: 'bg-secondary/15 text-secondary',
   },
   {
     title: 'Workflow Automation',

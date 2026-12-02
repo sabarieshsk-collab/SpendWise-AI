@@ -84,7 +84,7 @@ export const Loans = () => {
             onClick={() => setIsAddModalOpen(true)}
             icon={Plus}
             iconPosition="left"
-            className="text-xs font-semibold shadow-sm hover:shadow-glow-primary"
+            className="text-xs font-semibold shadow-sm hover:shadow-soft-sm"
           >
             Add Loan
           </Button>
@@ -199,7 +199,7 @@ export const Loans = () => {
               return (
                 <div
                   key={loan.id}
-                  className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-slate-700 transition-all duration-200 group text-left"
+                  className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-primary/40 transition-all duration-200 group text-left"
                 >
                   <div>
                     {/* Header */}
@@ -234,7 +234,7 @@ export const Loans = () => {
                           type="button"
                           onClick={() => setEditingLoan(loan)}
                           title="Edit Loan"
-                          className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-white/10 transition-colors"
+                          className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
                         >
                           <Edit3 className="w-3.5 h-3.5" />
                         </button>

@@ -70,7 +70,7 @@ export const DashboardPreview = () => {
             SpendWise Live Engine
           </span>
         </div>
-        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-white/5 border border-border text-[10px] font-semibold text-secondary">
+        <div className="flex items-center gap-1.5 px-2 py-0.5 rounded-md bg-elevated/60 border border-border text-[10px] font-semibold text-secondary">
           <span className="w-1.5 h-1.5 rounded-full bg-success animate-pulse" />
           <span>SAMPLE INR DATA</span>
         </div>

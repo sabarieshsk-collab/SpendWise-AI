@@ -95,7 +95,7 @@ const upcomingObligations = [
     dueDate: 'Renews in 6 days',
     icon: CreditCard,
     badge: 'Sub',
-    badgeColor: 'bg-purple-500/15 text-secondary border-purple-500/20',
+    badgeColor: 'bg-secondary/15 text-secondary border-secondary/30',
   },
   {
     title: 'Streaming & Music Pass',
@@ -104,7 +104,7 @@ const upcomingObligations = [
     dueDate: 'Renews in 9 days',
     icon: CreditCard,
     badge: 'Sub',
-    badgeColor: 'bg-purple-500/15 text-secondary border-purple-500/20',
+    badgeColor: 'bg-secondary/15 text-secondary border-secondary/30',
   },
 ]
 
@@ -127,7 +127,7 @@ export const DedicatedDashboardSection = () => {
             Experience complete control over every rupee. Explore real-time cash flow metrics, category expenditure distributions, budget limit monitoring, and loan commitments in one clean console.
           </p>
 
-          <div className="inline-block mt-2 px-3 py-1 rounded-md bg-white/5 border border-border text-xs font-mono text-secondary">
+          <div className="inline-block mt-2 px-3 py-1 rounded-md bg-elevated/60 border border-border text-xs font-mono text-secondary">
             DEMONSTRATION PREVIEW • ALL FIGURES ARE SAMPLE INR DATA
           </div>
         </div>
@@ -401,7 +401,7 @@ export const DedicatedDashboardSection = () => {
                         className="p-2.5 rounded-lg bg-card border border-border flex items-center justify-between text-xs"
                       >
                         <div className="flex items-center gap-2.5 min-w-0">
-                          <div className="w-7 h-7 rounded-md bg-white/5 flex items-center justify-center text-text-secondary shrink-0">
+                          <div className="w-7 h-7 rounded-md bg-elevated/60 flex items-center justify-center text-text-secondary shrink-0">
                             <Icon className="w-3.5 h-3.5" />
                           </div>
                           <div className="truncate">

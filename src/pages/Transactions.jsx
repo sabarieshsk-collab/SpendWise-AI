@@ -214,7 +214,7 @@ export const Transactions = () => {
             onClick={handleOpenAdd}
             icon={Plus}
             iconPosition="left"
-            className="text-xs font-semibold shadow-sm hover:shadow-glow-primary"
+            className="text-xs font-semibold shadow-sm hover:shadow-soft-sm"
           >
             Add Transaction
           </Button>
@@ -273,7 +273,7 @@ export const Transactions = () => {
         <div className="rounded-2xl bg-card border border-border p-4.5 shadow-card space-y-1">
           <div className="flex items-center justify-between text-xs text-text-secondary">
             <span>Total Transactions</span>
-            <span className="p-1 rounded-md bg-white/5 text-text-secondary">
+            <span className="p-1 rounded-md bg-elevated/60 text-text-secondary">
               <Receipt className="w-4 h-4" />
             </span>
           </div>
@@ -453,7 +453,7 @@ export const Transactions = () => {
                 paginatedTransactions.map((tx) => (
                   <tr
                     key={tx.id}
-                    className="hover:bg-white/5 transition-colors group cursor-pointer"
+                    className="hover:bg-elevated/70 transition-colors group cursor-pointer"
                     onClick={() => setDetailTx(tx)}
                   >
                     {/* Description & Icon */}
@@ -523,7 +523,7 @@ export const Transactions = () => {
                           onClick={() => setDetailTx(tx)}
                           aria-label="View transaction details"
                           title="View Details"
-                          className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-white/10 transition-colors"
+                          className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </button>

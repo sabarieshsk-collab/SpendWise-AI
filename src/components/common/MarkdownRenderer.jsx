@@ -124,7 +124,7 @@ export const MarkdownRenderer = ({ content, className = '' }) => {
             </tbody>
           ),
           tr: ({ children, ...props }) => (
-            <tr {...props} className="hover:bg-white/5 even:bg-white/[0.02] transition-colors">
+            <tr {...props} className="hover:bg-elevated/70 even:bg-elevated/30 transition-colors">
               {children}
             </tr>
           ),

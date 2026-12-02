@@ -1,10 +1,20 @@
 import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+
 const BACKEND_URL = (
   import.meta.env.VITE_API_URL || ''
 ).replace(/\/$/, '');
 
 const AuthContext = createContext(null);
 
+const parseJsonSafe = async (res) => {
+  try {
+    const text = await res.text();
+    if (!text || !text.trim()) return null;
+    return JSON.parse(text);
+  } catch {
+    return null;
+  }
+};
 
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -21,14 +31,11 @@ export const AuthProvider = ({ children }) => {
         credentials: 'include'
       });
 
-      if (res.ok) {
-        const data = await res.json();
-        if (data.success && data.user) {
-          setUser(data.user);
-          setAuthError(null);
-        } else {
-          setUser(null);
-        }
+      const data = await parseJsonSafe(res);
+
+      if (res.ok && data?.success && data?.user) {
+        setUser(data.user);
+        setAuthError(null);
       } else {
         setUser(null);
       }
@@ -55,10 +62,21 @@ export const AuthProvider = ({ children }) => {
         body: JSON.stringify({ email, password })
       });
 
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
 
       if (!res.ok) {
-        const message = data.message || 'Login failed. Please check your credentials.';
+        const message =
+          data?.message ||
+          data?.error ||
+          (res.status >= 500
+            ? `Authentication service unavailable (HTTP ${res.status}). Please ensure the backend server is running.`
+            : `Login failed (HTTP ${res.status}). Please check your credentials.`);
+        setAuthError(message);
+        throw new Error(message);
+      }
+
+      if (!data?.user) {
+        const message = 'Unexpected empty response from authentication server.';
         setAuthError(message);
         throw new Error(message);
       }
@@ -66,9 +84,7 @@ export const AuthProvider = ({ children }) => {
       setUser(data.user);
       return data.user;
     } catch (err) {
-      if (!authError) {
-        setAuthError(err.message);
-      }
+      setAuthError(err.message);
       throw err;
     }
   };
@@ -84,10 +100,21 @@ export const AuthProvider = ({ children }) => {
         body: JSON.stringify({ fullName, email, password, confirmPassword })
       });
 
-      const data = await res.json();
+      const data = await parseJsonSafe(res);
 
       if (!res.ok) {
-        const message = data.message || 'Registration failed. Please check the provided information.';
+        const message =
+          data?.message ||
+          data?.error ||
+          (res.status >= 500
+            ? `Registration service unavailable (HTTP ${res.status}). Please ensure the backend server is running.`
+            : `Registration failed (HTTP ${res.status}). Please check the provided information.`);
+        setAuthError(message);
+        throw new Error(message);
+      }
+
+      if (!data?.user) {
+        const message = 'Unexpected empty response from registration server.';
         setAuthError(message);
         throw new Error(message);
       }
@@ -95,9 +122,7 @@ export const AuthProvider = ({ children }) => {
       setUser(data.user);
       return data.user;
     } catch (err) {
-      if (!authError) {
-        setAuthError(err.message);
-      }
+      setAuthError(err.message);
       throw err;
     }
   };

@@ -63,7 +63,7 @@ export const AISpendingReport = ({
             <button
               type="button"
               onClick={handleCopy}
-              className="px-2.5 py-1.5 rounded-xl bg-sidebar border border-border text-xs text-text-secondary hover:text-text-primary hover:border-slate-700 transition-colors flex items-center gap-1.5 cursor-pointer"
+              className="px-2.5 py-1.5 rounded-xl bg-sidebar border border-border text-xs text-text-secondary hover:text-text-primary hover:border-primary/40 transition-colors flex items-center gap-1.5 cursor-pointer"
               title="Copy analysis report"
             >
               {copied ? (

@@ -21,7 +21,7 @@ const automationCards = [
     details: 'Planned tracking alerts for monthly and annual renewals, trial period expirations, and subscription billing cycle updates, keeping users informed prior to recurring debits.',
     icon: CreditCard,
     badge: 'Recurring Expenses',
-    color: 'from-purple-500/20 to-secondary/20 text-secondary',
+    color: 'bg-secondary/15 text-secondary',
     sampleNotification: 'Annual Cloud Storage (₹2,199) renews in 5 days (Simulated trigger).',
   },
   {

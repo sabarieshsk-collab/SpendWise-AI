@@ -155,7 +155,7 @@ export const Subscriptions = () => {
             onClick={() => setIsAddModalOpen(true)}
             icon={Plus}
             iconPosition="left"
-            className="text-xs font-semibold shadow-sm hover:shadow-glow-primary"
+            className="text-xs font-semibold shadow-sm hover:shadow-soft-sm"
           >
             Add Subscription
           </Button>
@@ -359,7 +359,7 @@ export const Subscriptions = () => {
               return (
                 <div
                   key={sub.id}
-                  className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-slate-700 transition-all duration-200 group text-left"
+                  className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-primary/40 transition-all duration-200 group text-left"
                 >
                   <div>
                     {/* Header */}
@@ -477,7 +477,7 @@ export const Subscriptions = () => {
                         type="button"
                         onClick={() => setEditingSub(sub)}
                         title="Edit Plan"
-                        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-white/10 transition-colors"
+                        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>
@@ -516,7 +516,7 @@ export const Subscriptions = () => {
                   {filteredSubscriptions.map((sub) => {
                     const monthlyEq = calculateMonthlyEquivalent(sub.amount, sub.frequency)
                     return (
-                      <tr key={sub.id} className="hover:bg-white/5 transition-colors">
+                      <tr key={sub.id} className="hover:bg-elevated/70 transition-colors">
                         <td className="py-3 px-4">
                           <span className="font-semibold text-text-primary block">{sub.name}</span>
                           <span className="text-[10px] text-text-muted">{sub.provider}</span>

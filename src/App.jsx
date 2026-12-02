@@ -2,6 +2,7 @@ import React, { Suspense, lazy } from 'react'
 import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom'
 import { AuthProvider } from './context/AuthContext'
 import { FinanceProvider } from './context/FinanceContext'
+import { ThemeProvider } from './context/ThemeContext'
 import ProtectedRoute from './components/auth/ProtectedRoute'
 import MainLayout from './components/layout/MainLayout'
 import Landing from './pages/Landing'
@@ -35,44 +36,47 @@ const PageLoader = () => (
 
 export function App() {
   return (
-    <AuthProvider>
-      <FinanceProvider>
-        <BrowserRouter>
-          <Suspense fallback={<PageLoader />}>
-            <Routes>
-              {/* Public & Authentication Routes */}
-              <Route path="/" element={<Landing />} />
-              <Route path="/login" element={<Login />} />
-              <Route path="/register" element={<Register />} />
-              <Route path="/forgot-password" element={<ForgotPassword />} />
+    <ThemeProvider>
+      <AuthProvider>
+        <FinanceProvider>
+          <BrowserRouter>
+            <Suspense fallback={<PageLoader />}>
+              <Routes>
+                {/* Public & Authentication Routes */}
+                <Route path="/" element={<Landing />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/register" element={<Register />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
 
-              {/* Protected App Layout Routes */}
-              <Route element={<ProtectedRoute />}>
-                <Route element={<MainLayout />}>
-                  <Route path="/dashboard" element={<Dashboard />} />
-                  <Route path="/transactions" element={<Transactions />} />
-                  <Route path="/budget" element={<BudgetPlanner />} />
-                  <Route path="/savings" element={<SavingsGoals />} />
-                  <Route path="/loans" element={<LoanManager />} />
-                  <Route path="/subscriptions" element={<SubscriptionManager />} />
-                  <Route path="/ai-assistant" element={<AIAssistant />} />
-                  <Route path="/ai-financial-assistant" element={<AIFinancialAssistant />} />
-                  <Route path="/spending-analyzer" element={<SpendingAnalyzer />} />
-                  <Route path="/ai-spending-analyzer" element={<AISpendingAnalyzer />} />
-                  <Route path="/reports" element={<FinancialReports />} />
-                  <Route path="/notifications" element={<Notifications />} />
-                  <Route path="/automation" element={<AutomationCenter />} />
-                  <Route path="/settings" element={<Settings />} />
+                {/* Protected App Layout Routes */}
+                <Route element={<ProtectedRoute />}>
+                  <Route element={<MainLayout />}>
+                    <Route path="/dashboard" element={<Dashboard />} />
+                    <Route path="/transactions" element={<Transactions />} />
+                    <Route path="/budget" element={<BudgetPlanner />} />
+                    <Route path="/savings" element={<SavingsGoals />} />
+                    <Route path="/loans" element={<LoanManager />} />
+                    <Route path="/subscriptions" element={<SubscriptionManager />} />
+                    <Route path="/ai-assistant" element={<AIAssistant />} />
+                    <Route path="/ai-financial-assistant" element={<AIFinancialAssistant />} />
+                    <Route path="/spending-analyzer" element={<SpendingAnalyzer />} />
+                    <Route path="/ai-spending-analyzer" element={<AISpendingAnalyzer />} />
+                    <Route path="/reports" element={<FinancialReports />} />
+                    <Route path="/notifications" element={<Notifications />} />
+                    <Route path="/automation" element={<AutomationCenter />} />
+                    <Route path="/settings" element={<Settings />} />
+                    <Route path="/profile" element={<Settings />} />
+                  </Route>
                 </Route>
-              </Route>
 
-              {/* Catch-all Fallback */}
-              <Route path="*" element={<Navigate to="/dashboard" replace />} />
-            </Routes>
-          </Suspense>
-        </BrowserRouter>
-      </FinanceProvider>
-    </AuthProvider>
+                {/* Catch-all Fallback */}
+                <Route path="*" element={<Navigate to="/dashboard" replace />} />
+              </Routes>
+            </Suspense>
+          </BrowserRouter>
+        </FinanceProvider>
+      </AuthProvider>
+    </ThemeProvider>
   )
 }
 

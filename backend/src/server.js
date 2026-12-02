@@ -24,10 +24,25 @@ dotenv.config()
 const app = express()
 app.set('trust proxy', 1);
 const PORT = process.env.PORT || 5000
-const FRONTEND_ORIGIN = process.env.FRONTEND_ORIGIN || 'http://localhost:3000'
-const ALLOWED_ORIGINS = FRONTEND_ORIGIN.split(',')
+const rawOrigins = [
+  process.env.FRONTEND_ORIGIN,
+  process.env.ALLOWED_ORIGINS,
+]
+  .filter(Boolean)
+  .join(',')
+
+const parsedOrigins = rawOrigins
+  .split(',')
   .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean)
+
+if (process.env.NODE_ENV !== 'production' && !parsedOrigins.includes('http://localhost:3000')) {
+  parsedOrigins.push('http://localhost:3000')
+}
+
+const ALLOWED_ORIGINS = Array.from(
+  new Set(parsedOrigins.length > 0 ? parsedOrigins : ['http://localhost:3000'])
+)
 
 // 1. Security Headers via Helmet (relaxed CSP for Swagger UI)
 app.use(
@@ -51,7 +66,7 @@ app.use(
         callback(corsError)
       }
     },
-    methods: ['GET', 'POST', 'PUT'],
+    methods: ['GET', 'POST', 'PUT', 'OPTIONS'],
     allowedHeaders: ['Content-Type', 'Authorization'],
     credentials: true,
   })
@@ -124,7 +139,7 @@ try {
 
 app.listen(PORT, () => {
   console.log(`[SpendWise Backend] Server listening securely on port ${PORT}`)
-  console.log(`[SpendWise Backend] Allowed Frontend Origin: ${FRONTEND_ORIGIN}`)
+  console.log(`[SpendWise Backend] Allowed Frontend Origin(s): ${ALLOWED_ORIGINS.join(', ')}`)
   console.log(
     `[SpendWise Backend] OpenRouter Status: ${isOpenRouterConfigured() ? 'Configured' : 'Awaiting OPENROUTER_API_KEY in backend/.env'
     }`

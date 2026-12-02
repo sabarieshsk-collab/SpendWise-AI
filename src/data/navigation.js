@@ -8,9 +8,8 @@ import {
   Bot,
   TrendingUp,
   BarChart3,
-  Bell,
-  Zap,
   Settings,
+  User,
 } from 'lucide-react'
 
 export const NAVIGATION_ITEMS = [
@@ -23,23 +22,28 @@ export const NAVIGATION_ITEMS = [
         path: '/dashboard',
         icon: LayoutDashboard,
       },
+    ],
+  },
+  {
+    group: 'Money Management',
+    items: [
       {
         id: 'transactions',
         name: 'Transactions',
         path: '/transactions',
         icon: Receipt,
       },
-    ],
-  },
-  {
-    group: 'Financial Management',
-    items: [
       {
         id: 'budget',
         name: 'Budget Planner',
         path: '/budget',
         icon: PieChart,
       },
+    ],
+  },
+  {
+    group: 'Financial Planning',
+    items: [
       {
         id: 'savings',
         name: 'Savings Goals',
@@ -52,6 +56,11 @@ export const NAVIGATION_ITEMS = [
         path: '/loans',
         icon: Landmark,
       },
+    ],
+  },
+  {
+    group: 'Recurring Payments',
+    items: [
       {
         id: 'subscriptions',
         name: 'Subscription Manager',
@@ -61,7 +70,7 @@ export const NAVIGATION_ITEMS = [
     ],
   },
   {
-    group: 'AI Intelligence',
+    group: 'Intelligence',
     items: [
       {
         id: 'ai-assistant',
@@ -75,12 +84,11 @@ export const NAVIGATION_ITEMS = [
         name: 'AI Spending Analyzer',
         path: '/spending-analyzer',
         icon: TrendingUp,
-        badge: 'Smart',
       },
     ],
   },
   {
-    group: 'Insights & System',
+    group: 'Reports',
     items: [
       {
         id: 'reports',
@@ -88,24 +96,22 @@ export const NAVIGATION_ITEMS = [
         path: '/reports',
         icon: BarChart3,
       },
-      {
-        id: 'automation',
-        name: 'Automation Center',
-        path: '/automation',
-        icon: Zap,
-      },
-      {
-        id: 'notifications',
-        name: 'Notifications',
-        path: '/notifications',
-        icon: Bell,
-        badgeCount: 3,
-      },
+    ],
+  },
+  {
+    group: 'Preferences',
+    items: [
       {
         id: 'settings',
         name: 'Settings',
         path: '/settings',
         icon: Settings,
+      },
+      {
+        id: 'profile',
+        name: 'Profile',
+        path: '/profile',
+        icon: User,
       },
     ],
   },

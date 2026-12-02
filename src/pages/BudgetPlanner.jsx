@@ -152,7 +152,7 @@ export const BudgetPlanner = () => {
             <select
               value={selectedPeriodId}
               onChange={(e) => setSelectedPeriodId(e.target.value)}
-              className="appearance-none bg-card border border-border rounded-xl pl-9 pr-8 py-2 text-xs font-semibold text-text-primary hover:border-slate-700 focus:outline-none focus:border-primary/60 cursor-pointer"
+              className="appearance-none bg-card border border-border rounded-xl pl-9 pr-8 py-2 text-xs font-semibold text-text-primary hover:border-primary/40 focus:outline-none focus:border-primary/60 cursor-pointer"
             >
               {BUDGET_PERIODS.map((p) => (
                 <option key={p.id} value={p.id} className="bg-sidebar text-text-primary">
@@ -180,7 +180,7 @@ export const BudgetPlanner = () => {
             onClick={() => setIsAddTxOpen(true)}
             icon={Plus}
             iconPosition="left"
-            className="text-xs font-semibold shadow-sm hover:shadow-glow-primary"
+            className="text-xs font-semibold shadow-sm hover:shadow-soft-sm"
           >
             Record Expense
           </Button>
@@ -334,7 +334,7 @@ export const BudgetPlanner = () => {
             return (
               <div
                 key={item.category}
-                className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-slate-700 transition-all duration-200 group"
+                className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-primary/40 transition-all duration-200 group"
               >
                 <div>
                   {/* Card Header: Icon, Category Name & Actions */}
@@ -359,7 +359,7 @@ export const BudgetPlanner = () => {
                         onClick={() => setEditingCategory(item)}
                         aria-label={`Adjust budget for ${item.category}`}
                         title="Adjust Budget"
-                        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-white/10 transition-colors"
+                        className="p-1.5 rounded-lg text-text-muted hover:text-text-primary hover:bg-elevated transition-colors"
                       >
                         <Edit3 className="w-3.5 h-3.5" />
                       </button>

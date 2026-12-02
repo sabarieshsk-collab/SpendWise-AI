@@ -289,7 +289,7 @@ export const AIFinancialAssistant = () => {
                         ? msg.isError
                           ? 'bg-danger/10 border border-danger/30 text-text-primary rounded-tl-sm'
                           : 'bg-sidebar/90 border border-border text-text-primary rounded-tl-sm'
-                        : 'bg-primary text-white rounded-tr-sm shadow-glow-primary'
+                        : 'bg-primary text-white rounded-tr-sm shadow-soft-sm'
                     }`}
                   >
                     {/* Assistant Metadata Badge Header */}
@@ -302,7 +302,7 @@ export const AIFinancialAssistant = () => {
                             </span>
                           )}
                           {msg.model && (
-                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-text-muted bg-white/5 border border-border">
+                            <span className="px-1.5 py-0.5 rounded text-[9px] font-mono text-text-muted bg-elevated/60 border border-border">
                               {msg.model}
                             </span>
                           )}
@@ -421,7 +421,7 @@ export const AIFinancialAssistant = () => {
 
             <div className="flex items-center justify-between text-[11px] text-text-muted px-1">
               <span>
-                Press <kbd className="px-1 py-0.5 rounded bg-white/5 border border-border font-mono text-[9px]">Enter</kbd> to send, <kbd className="px-1 py-0.5 rounded bg-white/5 border border-border font-mono text-[9px]">Shift + Enter</kbd> for newline
+                Press <kbd className="px-1 py-0.5 rounded bg-elevated/60 border border-border font-mono text-[9px]">Enter</kbd> to send, <kbd className="px-1 py-0.5 rounded bg-elevated/60 border border-border font-mono text-[9px]">Shift + Enter</kbd> for newline
               </span>
               <span className="font-mono text-[10px]">
                 Backend proxy: <code>/api/ai/chat</code>

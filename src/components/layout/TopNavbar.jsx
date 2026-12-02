@@ -1,7 +1,9 @@
-import React from 'react'
-import { useLocation } from 'react-router-dom'
-import { Menu, Search, Sparkles } from 'lucide-react'
+import React, { useState } from 'react'
+import { useLocation, useNavigate, Link } from 'react-router-dom'
+import { Menu, Search } from 'lucide-react'
 import NotificationIcon from './NotificationDropdown'
+import ThemeToggle from '../common/ThemeToggle'
+import { useAuth } from '../../context/AuthContext'
 
 const ROUTE_NAMES = {
   '/dashboard': 'Dashboard',
@@ -18,59 +20,93 @@ const ROUTE_NAMES = {
   '/notifications': 'Notifications',
   '/automation': 'Automation Center',
   '/settings': 'Settings',
+  '/profile': 'Profile',
 }
 
 export const TopNavbar = ({ onOpenMobileMenu }) => {
   const location = useLocation()
+  const navigate = useNavigate()
+  const { user } = useAuth()
+  const [searchQuery, setSearchQuery] = useState('')
+
   const pageTitle = ROUTE_NAMES[location.pathname] || 'Financial Overview'
+  const firstName = (user?.fullName || 'Investor').split(' ')[0]
+
+  const formattedDate = new Intl.DateTimeFormat('en-IN', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    year: 'numeric',
+  }).format(new Date())
+
+  const initials = (user?.fullName || 'SW')
+    .split(' ')
+    .filter(Boolean)
+    .map((n) => n[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase()
+
+  const handleSearchSubmit = (e) => {
+    e.preventDefault()
+    if (searchQuery.trim()) {
+      navigate(`/transactions?q=${encodeURIComponent(searchQuery.trim())}`)
+    } else {
+      navigate('/transactions')
+    }
+  }
 
   return (
-    <header className="h-16 bg-sidebar/80 backdrop-blur-md border-b border-border px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
-      {/* Left: Mobile hamburger & Page Title */}
-      <div className="flex items-center gap-3">
+    <header className="h-16 bg-card/95 backdrop-blur-sm border-b border-border px-4 sm:px-6 flex items-center justify-between sticky top-0 z-30">
+      {/* Left: Mobile hamburger & Greeting / Page Title */}
+      <div className="flex items-center gap-3 min-w-0">
         <button
           type="button"
           onClick={onOpenMobileMenu}
           aria-label="Open navigation menu"
-          className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5 md:hidden"
+          className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-elevated md:hidden"
         >
           <Menu className="w-5 h-5" />
         </button>
 
-        <div className="flex flex-col">
+        <div className="flex flex-col min-w-0">
           <div className="flex items-center gap-2">
-            <span className="text-xs text-text-muted hidden sm:inline">SpendWise AI /</span>
-            <h1 className="text-base sm:text-lg font-semibold text-text-primary tracking-tight">
+            <h1 className="font-serif text-lg sm:text-xl text-text-primary tracking-tight truncate">
               {pageTitle}
             </h1>
+            <span className="hidden md:inline-block text-border">•</span>
+            <span className="hidden md:inline-block text-xs text-text-secondary truncate">
+              Welcome back, {firstName}
+            </span>
           </div>
+          <span className="text-[11px] text-text-muted hidden sm:block">{formattedDate}</span>
         </div>
       </div>
 
-      {/* Center / Right: Quick Search, AI Status, Notifications */}
-      <div className="flex items-center gap-2 sm:gap-4">
-        {/* Quick Search */}
-        <div className="hidden lg:flex items-center relative">
-          <Search className="w-4 h-4 text-text-muted absolute left-3 pointer-events-none" />
+      {/* Right: Search, Theme Switcher, Notifications, Profile */}
+      <div className="flex items-center gap-2 sm:gap-3">
+        <form onSubmit={handleSearchSubmit} className="hidden lg:flex items-center relative">
+          <Search className="w-3.5 h-3.5 text-text-muted absolute left-3 pointer-events-none" />
           <input
             type="text"
-            placeholder="Search transactions, budgets, insights..."
-            readOnly
-            className="w-64 bg-card/80 border border-border rounded-lg pl-9 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-primary/50 transition-colors cursor-pointer"
+            value={searchQuery}
+            onChange={(e) => setSearchQuery(e.target.value)}
+            placeholder="Search transactions..."
+            className="w-56 bg-background border border-border rounded-lg pl-8 pr-3 py-1.5 text-xs text-text-primary placeholder:text-text-muted focus:outline-none focus:border-primary transition-colors"
           />
-          <kbd className="absolute right-2.5 px-1.5 py-0.5 text-[10px] font-mono text-text-muted bg-white/5 rounded border border-border">
-            ⌘K
-          </kbd>
-        </div>
+        </form>
 
-        {/* AI Engine Status Pill */}
-        <div className="hidden sm:flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-primary/10 border border-primary/20 text-secondary text-xs font-medium">
-          <Sparkles className="w-3.5 h-3.5 text-secondary animate-pulse" />
-          <span>AI Engine Active</span>
-        </div>
+        <ThemeToggle compact />
 
-        {/* Notification Icon */}
         <NotificationIcon />
+
+        <Link
+          to="/profile"
+          title={user?.fullName || 'Profile'}
+          className="hidden sm:inline-flex items-center justify-center w-9 h-9 rounded-lg bg-primary text-white dark:text-[#101915] text-xs font-semibold hover:bg-primary-hover transition-colors"
+        >
+          {initials}
+        </Link>
       </div>
     </header>
   )

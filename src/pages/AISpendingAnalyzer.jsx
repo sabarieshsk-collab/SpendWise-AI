@@ -155,7 +155,7 @@ export const AISpendingAnalyzer = () => {
             <select
               value={selectedPeriodId}
               onChange={(e) => setSelectedPeriodId(e.target.value)}
-              className="appearance-none bg-card border border-border rounded-xl pl-9 pr-8 py-2 text-xs font-semibold text-text-primary hover:border-slate-700 focus:outline-none focus:border-primary/60 cursor-pointer"
+              className="appearance-none bg-card border border-border rounded-xl pl-9 pr-8 py-2 text-xs font-semibold text-text-primary hover:border-primary/40 focus:outline-none focus:border-primary/60 cursor-pointer"
             >
               {BUDGET_PERIODS.map((p) => (
                 <option key={p.id} value={p.id} className="bg-sidebar text-text-primary">
@@ -174,7 +174,7 @@ export const AISpendingAnalyzer = () => {
             disabled={isAnalyzing || isAnalyzingAI}
             icon={RefreshCw}
             iconPosition="left"
-            className="text-xs font-semibold shadow-sm hover:shadow-glow-primary"
+            className="text-xs font-semibold shadow-sm hover:shadow-soft-sm"
           >
             {isAnalyzing || isAnalyzingAI ? 'Analyzing...' : 'Analyze Spending'}
           </Button>
@@ -359,7 +359,7 @@ export const AISpendingAnalyzer = () => {
               </thead>
               <tbody className="divide-y divide-border/60">
                 {categoryAnalysis.categories.map((cat) => (
-                  <tr key={cat.name} className="hover:bg-white/5 transition-colors">
+                  <tr key={cat.name} className="hover:bg-elevated/70 transition-colors">
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2">
                         <span className="font-semibold text-text-primary">{cat.name}</span>
@@ -470,7 +470,7 @@ export const AISpendingAnalyzer = () => {
               return (
                 <div
                   key={p.id}
-                  className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-slate-700 transition-all duration-200 text-left space-y-3"
+                  className="rounded-2xl bg-card border border-border p-5 shadow-card flex flex-col justify-between hover:border-primary/40 transition-all duration-200 text-left space-y-3"
                 >
                   <div className="space-y-2">
                     <div className="flex items-start justify-between gap-2">
@@ -545,7 +545,7 @@ export const AISpendingAnalyzer = () => {
             {unusualFindings.detections.map((d) => (
               <div
                 key={d.id}
-                className="p-4 rounded-2xl bg-card border border-border hover:border-slate-700 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-left"
+                className="p-4 rounded-2xl bg-card border border-border hover:border-primary/40 transition-all flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs text-left"
               >
                 <div className="space-y-1">
                   <div className="flex items-center gap-2">

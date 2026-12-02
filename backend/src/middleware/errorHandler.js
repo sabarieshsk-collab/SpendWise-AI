@@ -30,11 +30,11 @@ export const errorHandler = (err, req, res, next) => {
     })
   }
 
-  // Handle OpenRouter / Provider API specific errors safely
+  // Handle unexpected server vs client errors safely
   const statusCode = err.status || err.statusCode || 500
   const userSafeMessage =
     statusCode >= 500
-      ? 'An error occurred while communicating with the AI service. Please verify your API key and quota.'
+      ? 'An unexpected server error occurred. Please try again later.'
       : err.message || 'Request could not be processed.'
 
   return res.status(statusCode).json({

@@ -2,6 +2,7 @@ import React, { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { motion } from 'framer-motion'
 import { Logo } from '../../components/common/Logo'
+import ThemeToggle from '../../components/common/ThemeToggle'
 import { Button } from '../../components/ui/Button'
 import {
   Mail,
@@ -83,46 +84,42 @@ export const ForgotPassword = () => {
       <header className="p-4 sm:p-6 max-w-7xl w-full mx-auto flex items-center justify-between">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-medium text-text-secondary hover:text-text-primary transition-colors py-1.5 px-3 rounded-lg hover:bg-white/5"
+          className="inline-flex items-center gap-2 text-xs font-medium text-text-secondary hover:text-text-primary transition-colors py-1.5 px-3 rounded-lg hover:bg-elevated"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Home</span>
         </Link>
 
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          <ShieldCheck className="w-4 h-4 text-secondary" />
-          <span className="hidden sm:inline">Protected Recovery Flow</span>
+        <div className="flex items-center gap-3 text-xs text-text-muted">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-primary" />
+            <span className="hidden sm:inline">Protected Recovery Flow</span>
+          </div>
+          <ThemeToggle compact />
         </div>
       </header>
 
       {/* Main Centered Authentication Card */}
       <main className="flex-1 flex items-center justify-center p-4 sm:p-6">
         <motion.div
-          initial={{ opacity: 0, y: 16 }}
+          initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3, ease: 'easeOut' }}
+          transition={{ duration: 0.25, ease: 'easeOut' }}
           className="max-w-md w-full"
         >
-          <div className="rounded-2xl bg-card border border-border p-6 sm:p-8 shadow-card backdrop-blur-xl space-y-6 text-center relative overflow-hidden">
-            {/* Subtle Gradient Glow */}
-            <div className="absolute -top-12 -right-12 w-40 h-40 bg-primary/15 rounded-full blur-2xl pointer-events-none" />
-
-            {/* Brand Logo & Lock Illustration */}
+          <div className="rounded-xl bg-card border border-border p-6 sm:p-8 shadow-card space-y-6 text-center relative">
+            {/* Brand Logo & Lock Icon */}
             <div className="flex flex-col items-center space-y-4">
-              <Logo size="default" to="/" />
+              <Logo size="default" to="/" showTagline />
 
-              <div className="relative mt-2">
-                <div className="w-14 h-14 rounded-2xl bg-gradient-to-tr from-primary/20 via-primary/10 to-sidebar border border-primary/30 flex items-center justify-center text-secondary shadow-soft">
-                  <KeyRound className="w-7 h-7" />
+              <div className="mt-2">
+                <div className="w-12 h-12 rounded-xl bg-elevated border border-border flex items-center justify-center text-primary">
+                  <KeyRound className="w-6 h-6" />
                 </div>
-                <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                  <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-secondary opacity-75"></span>
-                  <span className="relative inline-flex rounded-full h-3 w-3 bg-primary"></span>
-                </span>
               </div>
 
               <div className="space-y-1.5">
-                <h1 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-text-primary">
+                <h1 className="font-serif text-2xl sm:text-3xl text-text-primary">
                   Forgot Your Password?
                 </h1>
                 <p className="text-xs sm:text-sm text-text-secondary leading-relaxed max-w-sm mx-auto">
@@ -232,7 +229,7 @@ export const ForgotPassword = () => {
                   <button
                     type="button"
                     onClick={handleReset}
-                    className="w-full py-2 px-3 rounded-lg bg-white/5 hover:bg-white/10 text-xs font-medium text-text-secondary hover:text-text-primary flex items-center justify-center gap-1.5 transition-colors"
+                    className="w-full py-2 px-3 rounded-lg bg-elevated/60 hover:bg-elevated text-xs font-medium text-text-secondary hover:text-text-primary flex items-center justify-center gap-1.5 transition-colors"
                   >
                     <RefreshCw className="w-3.5 h-3.5" />
                     <span>Try Another Email Address</span>

@@ -49,7 +49,7 @@ export const NotificationIcon = () => {
         type="button"
         onClick={() => setIsOpen(!isOpen)}
         aria-label="View notifications"
-        className="relative p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
+        className="relative p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-elevated/70 transition-colors focus:outline-none focus:ring-2 focus:ring-primary/40"
       >
         <Bell className="w-5 h-5" />
         <span className="absolute top-1.5 right-1.5 flex h-2 w-2">
@@ -69,7 +69,7 @@ export const NotificationIcon = () => {
             </div>
             <button
               onClick={() => setIsOpen(false)}
-              className="text-text-secondary hover:text-text-primary p-1 rounded-md hover:bg-white/5"
+              className="text-text-secondary hover:text-text-primary p-1 rounded-md hover:bg-elevated/70"
             >
               <X className="w-4 h-4" />
             </button>
@@ -79,7 +79,7 @@ export const NotificationIcon = () => {
             {sampleNotifications.map((n) => {
               const Icon = n.icon
               return (
-                <div key={n.id} className="p-3.5 hover:bg-white/5 transition-colors cursor-pointer">
+                <div key={n.id} className="p-3.5 hover:bg-elevated/70 transition-colors cursor-pointer">
                   <div className="flex gap-3">
                     <div className={`w-8 h-8 rounded-lg shrink-0 flex items-center justify-center ${
                       n.type === 'warning' ? 'bg-warning/15 text-warning' :

@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link } from 'react-router-dom'
 import { Logo } from '../common/Logo'
+import ThemeToggle from '../common/ThemeToggle'
 import { Button } from '../ui/Button'
 import { Menu, X, ArrowRight } from 'lucide-react'
 
@@ -66,8 +67,9 @@ export const LandingNavbar = () => {
             ))}
           </nav>
 
-          {/* Right: Authentication Actions */}
+          {/* Right: Theme Toggle & Authentication Actions */}
           <div className="hidden sm:flex items-center gap-3">
+            <ThemeToggle compact />
             <Link to="/login">
               <Button variant="ghost" size="sm">
                 Login
@@ -86,11 +88,12 @@ export const LandingNavbar = () => {
           </div>
 
           {/* Mobile Hamburger Button */}
-          <div className="flex sm:hidden">
+          <div className="flex sm:hidden items-center gap-2">
+            <ThemeToggle compact />
             <button
               type="button"
               onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-              className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5 focus:outline-none"
+              className="p-2 rounded-lg text-text-secondary hover:text-text-primary hover:bg-elevated focus:outline-none"
               aria-label="Toggle navigation menu"
             >
               {mobileMenuOpen ? <X className="w-6 h-6" /> : <Menu className="w-6 h-6" />}

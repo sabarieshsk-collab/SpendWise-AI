@@ -53,7 +53,7 @@ export const UpcomingBillsWidget = () => {
           dueText: formatDueText(sub.nextRenewalDate, 'Renews'),
           type: 'subscription',
           icon: CreditCard,
-          badgeColor: 'bg-purple-500/15 text-secondary border-purple-500/30',
+          badgeColor: 'bg-secondary/15 text-secondary border-secondary/30',
         })
       }
     })

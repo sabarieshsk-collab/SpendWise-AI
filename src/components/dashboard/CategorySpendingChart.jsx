@@ -1,12 +1,15 @@
 import React, { useMemo } from 'react'
 import { ResponsiveContainer, PieChart, Pie, Cell, Tooltip } from 'recharts'
 import { PieChart as PieIcon } from 'lucide-react'
-import { useFinance } from '../../context'
+import { useFinance, useTheme } from '../../context'
 
-const COLORS = ['#8B5CF6', '#38BDF8', '#22C55E', '#F59E0B', '#EC4899', '#A78BFA', '#14B8A6', '#F97316']
+const LIGHT_COLORS = ['#174B36', '#A9874E', '#A95F3E', '#426D87', '#588157', '#8D7B68']
+const DARK_COLORS = ['#65A982', '#C5A66A', '#C47B58', '#91AFC1', '#88B397', '#B5A894']
 
 export const CategorySpendingChart = () => {
   const { metrics, activePeriod } = useFinance()
+  const { resolvedTheme } = useTheme()
+  const palette = resolvedTheme === 'dark' ? DARK_COLORS : LIGHT_COLORS
 
   const categoryData = useMemo(() => {
     const entries = Object.entries(metrics.periodCategorySpending || {})
@@ -16,25 +19,24 @@ export const CategorySpendingChart = () => {
     return entries.map(([name, value], idx) => ({
       name,
       value,
-      color: COLORS[idx % COLORS.length],
+      color: palette[idx % palette.length],
     }))
-  }, [metrics.periodCategorySpending])
+  }, [metrics.periodCategorySpending, palette])
 
   const total = categoryData.reduce((acc, curr) => acc + curr.value, 0)
 
   return (
-    <div className="rounded-2xl bg-card border border-border p-5 sm:p-6 shadow-card flex flex-col justify-between h-full">
-      {/* Header */}
-      <div className="flex items-center justify-between pb-3 border-b border-border/70">
+    <div className="rounded-xl bg-card border border-border p-5 shadow-card flex flex-col justify-between h-full">
+      <div className="flex items-center justify-between pb-4 border-b border-border/70">
         <div>
-          <h3 className="text-base font-bold text-text-primary tracking-tight">
+          <h3 className="font-serif text-lg text-text-primary tracking-tight">
             Spending by Category
           </h3>
           <p className="text-xs text-text-secondary mt-0.5">
-            Total outgo: ₹{total.toLocaleString('en-IN')} ({activePeriod?.label})
+            {activePeriod?.label} distribution
           </p>
         </div>
-        <div className="w-8 h-8 rounded-xl bg-primary/10 text-secondary flex items-center justify-center">
+        <div className="w-8 h-8 rounded-lg bg-elevated border border-border text-primary flex items-center justify-center">
           <PieIcon className="w-4 h-4" />
         </div>
       </div>
@@ -46,7 +48,6 @@ export const CategorySpendingChart = () => {
         </div>
       ) : (
         <>
-          {/* Donut Chart */}
           <div className="h-56 w-full flex items-center justify-center relative my-2">
             <ResponsiveContainer width="100%" height="100%">
               <PieChart>
@@ -56,7 +57,7 @@ export const CategorySpendingChart = () => {
                   cy="50%"
                   innerRadius={58}
                   outerRadius={82}
-                  paddingAngle={4}
+                  paddingAngle={3}
                   dataKey="value"
                   stroke="none"
                 >
@@ -67,34 +68,33 @@ export const CategorySpendingChart = () => {
                 <Tooltip
                   formatter={(value) => `₹${Number(value).toLocaleString('en-IN')}`}
                   contentStyle={{
-                    backgroundColor: '#111827',
-                    borderColor: '#1F2937',
-                    borderRadius: '12px',
+                    backgroundColor: resolvedTheme === 'dark' ? '#17231D' : '#FFFEFA',
+                    borderColor: resolvedTheme === 'dark' ? '#294236' : '#DDD6C8',
+                    borderRadius: '8px',
                     fontSize: '12px',
-                    color: '#F8FAFC',
+                    color: resolvedTheme === 'dark' ? '#F1EDE3' : '#252C27',
                   }}
                 />
               </PieChart>
             </ResponsiveContainer>
             <div className="absolute inset-0 flex flex-col items-center justify-center pointer-events-none">
               <span className="text-[10px] text-text-muted uppercase tracking-wider font-semibold">
-                Total
+                Total Spent
               </span>
-              <span className="text-sm font-extrabold text-text-primary">
+              <span className="font-serif text-base text-text-primary tabular-nums">
                 ₹{total.toLocaleString('en-IN')}
               </span>
             </div>
           </div>
 
-          {/* Legend */}
-          <div className="grid grid-cols-2 gap-2 pt-2 border-t border-border/60 text-xs">
+          <div className="grid grid-cols-2 gap-x-3 gap-y-2 pt-3 border-t border-border/70 text-xs">
             {categoryData.slice(0, 6).map((cat) => (
               <div key={cat.name} className="flex items-center justify-between gap-1.5 truncate">
                 <span className="flex items-center gap-1.5 truncate text-text-secondary">
                   <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: cat.color }} />
                   <span className="truncate">{cat.name}</span>
                 </span>
-                <span className="font-semibold text-text-primary shrink-0">
+                <span className="font-semibold text-text-primary tabular-nums shrink-0">
                   {total > 0 ? Math.round((cat.value / total) * 100) : 0}%
                 </span>
               </div>

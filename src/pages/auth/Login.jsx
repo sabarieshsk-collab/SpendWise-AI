@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
 import { Logo } from '../../components/common/Logo'
+import ThemeToggle from '../../components/common/ThemeToggle'
 import { Button } from '../../components/ui/Button'
 import { useAuth } from '../../context/AuthContext'
 import {
@@ -107,15 +108,18 @@ export const Login = () => {
       <header className="p-4 sm:p-6 max-w-7xl w-full mx-auto flex items-center justify-between">
         <Link
           to="/"
-          className="inline-flex items-center gap-2 text-xs font-medium text-text-secondary hover:text-text-primary transition-colors py-1.5 px-3 rounded-lg hover:bg-white/5"
+          className="inline-flex items-center gap-2 text-xs font-medium text-text-secondary hover:text-text-primary transition-colors py-1.5 px-3 rounded-lg hover:bg-elevated"
         >
           <ArrowLeft className="w-4 h-4" />
           <span>Back to Home</span>
         </Link>
 
-        <div className="flex items-center gap-2 text-xs text-text-muted">
-          <ShieldCheck className="w-4 h-4 text-secondary" />
-          <span className="hidden sm:inline">Protected Environment</span>
+        <div className="flex items-center gap-3 text-xs text-text-muted">
+          <div className="flex items-center gap-1.5">
+            <ShieldCheck className="w-4 h-4 text-primary" />
+            <span className="hidden sm:inline">Protected Environment</span>
+          </div>
+          <ThemeToggle compact />
         </div>
       </header>
 
@@ -125,25 +129,18 @@ export const Login = () => {
           {/* Left Column: Branding, Value Proposition & Financial Preview (Desktop) */}
           <div className="lg:col-span-6 space-y-6 text-left">
             <div className="space-y-3">
-              <Logo size="lg" to="/" />
-              <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-primary/10 border border-primary/20 text-secondary text-xs font-semibold">
-                <Sparkles className="w-3.5 h-3.5" />
-                <span>Smart Financial Assistant</span>
-              </div>
-              <h1 className="text-3xl sm:text-4xl lg:text-5xl font-extrabold tracking-tight text-text-primary leading-tight">
+              <Logo size="lg" to="/" showTagline />
+              <h1 className="font-serif text-3xl sm:text-4xl lg:text-5xl text-text-primary leading-tight pt-2">
                 Welcome Back to{' '}
-                <span className="text-transparent bg-clip-text bg-gradient-to-r from-primary via-secondary to-indigo-300">
-                  Smarter Finance.
-                </span>
+                <span className="text-primary">Smarter Finance.</span>
               </h1>
               <p className="text-sm sm:text-base text-text-secondary leading-relaxed max-w-lg">
-                Log in to access your intelligent financial co-pilot. Track your cash flow, monitor real-time category budgets, and uncover actionable savings opportunities.
+                Log in to access your intelligent financial ledger. Track your cash flow, monitor real-time category budgets, and manage loan commitments.
               </p>
             </div>
 
-            {/* Decorative Financial Illustration / Mini Dashboard Widget */}
-            <div className="hidden sm:block rounded-2xl bg-card border border-border p-5 space-y-4 shadow-xl backdrop-blur-xl relative overflow-hidden">
-              <div className="absolute -top-10 -right-10 w-40 h-40 bg-primary/15 rounded-full blur-2xl pointer-events-none" />
+            {/* Financial Vault Card */}
+            <div className="hidden sm:block rounded-xl bg-card border border-border p-5 space-y-4 shadow-card">
 
               <div className="flex items-center justify-between pb-3 border-b border-border/80">
                 <div className="flex items-center gap-2">

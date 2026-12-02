@@ -85,7 +85,7 @@ export const RecentTransactionsTable = ({ transactions = [] }) => {
           filtered.map((tx) => (
             <div
               key={tx.id}
-              className="py-3 flex items-center justify-between gap-3 hover:bg-white/5 px-2 rounded-xl transition-colors"
+              className="py-3 flex items-center justify-between gap-3 hover:bg-elevated/70 px-2 rounded-xl transition-colors"
             >
               {/* Left: Icon & Description */}
               <div className="flex items-center gap-3 min-w-0">

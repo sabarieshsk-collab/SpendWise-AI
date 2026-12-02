@@ -35,7 +35,7 @@ const features = [
     description: 'Set spending limits and monitor budget usage with dynamic category envelopes and proactive threshold warnings.',
     icon: PieChart,
     badge: 'Planning',
-    color: 'from-purple-500/20 to-indigo-500/20 text-purple-400',
+    color: 'bg-primary/12 text-primary',
   },
   {
     id: 4,
@@ -76,7 +76,7 @@ const features = [
     description: 'Understand spending patterns and identify potential savings through deep behavioral clustering and predictive forecasting.',
     icon: TrendingUp,
     badge: 'Smart Diagnostics',
-    color: 'from-indigo-500/20 to-primary/20 text-indigo-400',
+    color: 'bg-primary/12 text-primary',
     isAi: true,
   },
   {
@@ -129,7 +129,7 @@ export const FeaturesSection = () => {
                     >
                       <Icon className="w-6 h-6" />
                     </div>
-                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-white/5 text-text-secondary border border-border group-hover:border-primary/30 group-hover:text-secondary transition-colors">
+                    <span className="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-elevated/60 text-text-secondary border border-border group-hover:border-primary/30 group-hover:text-secondary transition-colors">
                       {feature.badge}
                     </span>
                   </div>

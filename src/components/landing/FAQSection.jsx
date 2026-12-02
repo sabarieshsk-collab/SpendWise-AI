@@ -84,7 +84,7 @@ export const FAQSection = () => {
             return (
               <div
                 key={item.id}
-                className="rounded-2xl bg-card border border-border overflow-hidden transition-all duration-200 hover:border-slate-700"
+                className="rounded-2xl bg-card border border-border overflow-hidden transition-all duration-200 hover:border-primary/40"
               >
                 <button
                   type="button"

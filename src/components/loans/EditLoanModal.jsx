@@ -88,7 +88,7 @@ export const EditLoanModal = ({ isOpen, onClose, onSave, loan }) => {
           <button
             type="button"
             onClick={onClose}
-            className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-white/5 transition-colors"
+            className="p-1 rounded-md text-text-muted hover:text-text-primary hover:bg-elevated/70 transition-colors"
           >
             <X className="w-4 h-4" />
           </button>

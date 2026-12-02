@@ -20,18 +20,18 @@ export const MobileNav = ({ isOpen, onClose }) => {
     <div className="fixed inset-0 z-50 md:hidden">
       {/* Backdrop */}
       <div
-        className="fixed inset-0 bg-black/70 backdrop-blur-sm transition-opacity"
+        className="fixed inset-0 bg-black/60 backdrop-blur-sm transition-opacity"
         onClick={onClose}
       />
 
       {/* Drawer */}
-      <div className="fixed inset-y-0 left-0 w-72 max-w-full bg-sidebar z-10 flex flex-col shadow-2xl animate-in slide-in-from-left duration-200">
+      <div className="fixed inset-y-0 left-0 w-72 max-w-full bg-sidebar z-10 flex flex-col shadow-soft border-r border-border">
         <div className="absolute top-4 right-3">
           <button
             type="button"
             onClick={onClose}
             aria-label="Close menu"
-            className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-white/5"
+            className="p-1.5 rounded-lg text-text-secondary hover:text-text-primary hover:bg-elevated"
           >
             <X className="w-5 h-5" />
           </button>
