@@ -47,8 +47,8 @@ export const SummaryCards = ({ data }) => {
       amount: data?.savings || '₹0',
       change: data?.savingsRate || '0%',
       changeType: data?.savingsType || 'neutral',
-      changeLabel: 'retention rate',
-      subtext: data?.savingsSubtext || 'Income minus period expenses',
+      changeLabel: data?.savingsLabel || 'of goal target',
+      subtext: data?.savingsSubtext || 'Total saved across goals',
       icon: PiggyBank,
     },
   ]

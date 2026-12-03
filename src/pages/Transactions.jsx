@@ -26,7 +26,16 @@ import TransactionDetailModal from '../components/transactions/TransactionDetail
 import { formatInrAmount, formatTransactionAmount } from '../utils/formatters'
 
 export const Transactions = () => {
-  const { transactions, metrics, addTransaction, deleteTransaction, updateTransaction } = useFinance()
+  const {
+    transactions,
+    metrics,
+    BUDGET_PERIODS,
+    selectedPeriodId,
+    setSelectedPeriodId,
+    addTransaction,
+    deleteTransaction,
+    updateTransaction,
+  } = useFinance()
 
   // Modal states
   const [isModalOpen, setIsModalOpen] = useState(false)
@@ -42,9 +51,23 @@ export const Transactions = () => {
   const [searchQuery, setSearchQuery] = useState('')
   const [sortBy, setSortBy] = useState('date-desc') // 'date-desc' | 'date-asc' | 'amount-desc' | 'amount-asc'
 
-  // Date Range Filtering
+  // Date Range & Reporting Period Filtering (defaults to active Dashboard period for consistency)
+  const [periodFilter, setPeriodFilter] = useState(() => selectedPeriodId || 'all')
   const [startDate, setStartDate] = useState('')
   const [endDate, setEndDate] = useState('')
+
+  const selectedPeriodObj = useMemo(
+    () => BUDGET_PERIODS.find((p) => p.id === periodFilter) || null,
+    [BUDGET_PERIODS, periodFilter]
+  )
+
+  const effectiveStartDate = startDate || selectedPeriodObj?.startDate || ''
+  const effectiveEndDate = endDate || selectedPeriodObj?.endDate || ''
+  const activeScopeLabel = selectedPeriodObj
+    ? selectedPeriodObj.label
+    : startDate || endDate
+      ? 'Filtered range'
+      : 'All-time'
 
   // Pagination states
   const [currentPage, setCurrentPage] = useState(1)
@@ -56,6 +79,7 @@ export const Transactions = () => {
     setCategoryFilter('all')
     setPaymentFilter('all')
     setSearchQuery('')
+    setPeriodFilter('all')
     setStartDate('')
     setEndDate('')
     setSortBy('date-desc')
@@ -73,9 +97,9 @@ export const Transactions = () => {
         // Payment Method filter
         if (paymentFilter !== 'all' && tx.paymentMethod !== paymentFilter) return false
         // Start date filter
-        if (startDate && tx.date < startDate) return false
+        if (effectiveStartDate && tx.date < effectiveStartDate) return false
         // End date filter
-        if (endDate && tx.date > endDate) return false
+        if (effectiveEndDate && tx.date > effectiveEndDate) return false
         // Search query
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase()
@@ -94,7 +118,7 @@ export const Transactions = () => {
         if (sortBy === 'amount-asc') return a.amount - b.amount
         return 0
       })
-  }, [transactions, typeFilter, categoryFilter, paymentFilter, startDate, endDate, searchQuery, sortBy])
+  }, [transactions, typeFilter, categoryFilter, paymentFilter, effectiveStartDate, effectiveEndDate, searchQuery, sortBy])
 
   // Pagination slicing
   const totalPages = Math.max(1, Math.ceil(filteredTransactions.length / itemsPerPage))
@@ -175,6 +199,7 @@ export const Transactions = () => {
     categoryFilter !== 'all' ||
     paymentFilter !== 'all' ||
     searchQuery.trim() !== '' ||
+    periodFilter !== 'all' ||
     startDate !== '' ||
     endDate !== ''
 
@@ -235,7 +260,7 @@ export const Transactions = () => {
           <div className="text-2xl font-extrabold text-success tracking-tight">
             {formatTransactionAmount(activeMetrics.income, 'income')}
           </div>
-          <p className="text-[10px] text-text-muted">Calculated from filtered records</p>
+          <p className="text-[10px] text-text-muted">{activeScopeLabel} inflows</p>
         </div>
 
         {/* Total Expenses */}
@@ -249,7 +274,7 @@ export const Transactions = () => {
           <div className="text-2xl font-extrabold text-text-primary tracking-tight">
             {formatInrAmount(activeMetrics.expenses, { showSign: 'never' })}
           </div>
-          <p className="text-[10px] text-text-muted">Current period outlays</p>
+          <p className="text-[10px] text-text-muted">{activeScopeLabel} outlays</p>
         </div>
 
         {/* Net Cash Flow */}
@@ -368,12 +393,37 @@ export const Transactions = () => {
           </div>
         </div>
 
-        {/* Row 2: Date Range Filtering & Payment Method */}
+        {/* Row 2: Reporting Period, Date Range Filtering & Payment Method */}
         <div className="flex flex-wrap items-center justify-between gap-3 pt-2 border-t border-border/60 text-xs">
           <div className="flex flex-wrap items-center gap-2.5">
             <span className="text-text-muted flex items-center gap-1 font-medium text-[11px]">
-              <Calendar className="w-3.5 h-3.5" /> Date Range:
+              <Calendar className="w-3.5 h-3.5" /> Period:
             </span>
+
+            {/* Reporting Period Selector (synced with Dashboard periods or All Time) */}
+            <select
+              value={startDate || endDate ? 'custom' : periodFilter}
+              onChange={(e) => {
+                const val = e.target.value
+                setPeriodFilter(val)
+                setStartDate('')
+                setEndDate('')
+                if (val !== 'all' && val !== 'custom') {
+                  setSelectedPeriodId(val)
+                }
+                setCurrentPage(1)
+              }}
+              aria-label="Reporting period"
+              className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs text-text-primary focus:outline-none focus:border-primary/60 cursor-pointer"
+            >
+              <option value="all">All Time</option>
+              {BUDGET_PERIODS.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.label}
+                </option>
+              ))}
+              {(startDate || endDate) && <option value="custom">Custom Range</option>}
+            </select>
 
             {/* Start Date */}
             <div className="flex items-center gap-1">
@@ -383,6 +433,7 @@ export const Transactions = () => {
                 value={startDate}
                 onChange={(e) => {
                   setStartDate(e.target.value)
+                  if (e.target.value) setPeriodFilter('all')
                   setCurrentPage(1)
                 }}
                 className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs text-text-primary focus:outline-none focus:border-primary/60"
@@ -397,6 +448,7 @@ export const Transactions = () => {
                 value={endDate}
                 onChange={(e) => {
                   setEndDate(e.target.value)
+                  if (e.target.value) setPeriodFilter('all')
                   setCurrentPage(1)
                 }}
                 className="bg-background border border-border rounded-lg px-2.5 py-1 text-xs text-text-primary focus:outline-none focus:border-primary/60"

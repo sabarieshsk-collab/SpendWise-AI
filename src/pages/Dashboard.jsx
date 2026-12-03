@@ -50,12 +50,6 @@ export const Dashboard = () => {
   )
 
   const currentSummary = useMemo(() => {
-    const periodSavings = metrics.periodIncome - metrics.periodExpenses
-    const savingsRateNum =
-      metrics.periodIncome > 0
-        ? Math.round((periodSavings / metrics.periodIncome) * 100)
-        : 0
-
     const currentIndex = BUDGET_PERIODS.findIndex((p) => p.id === selectedPeriodId)
     const prevPeriod = currentIndex >= 0 ? BUDGET_PERIODS[currentIndex + 1] : null
     let prevIncome = 0
@@ -76,13 +70,15 @@ export const Dashboard = () => {
       expenseMoM.type === 'neutral'
         ? 'neutral'
         : metrics.periodExpenses <= prevExpenses
-        ? 'positive'
-        : 'negative'
+          ? 'positive'
+          : 'negative'
 
     const consumptionRatio =
       metrics.periodIncome > 0
         ? Math.round((metrics.periodExpenses / metrics.periodIncome) * 100)
         : 0
+
+    const hasSavingsGoals = metrics.totalSavingsTarget > 0 || metrics.totalAmountSaved > 0
 
     return {
       balance: formatInrAmount(metrics.netCashFlow),
@@ -99,10 +95,13 @@ export const Dashboard = () => {
       expenseChangeType,
       expenseSubtext:
         metrics.periodIncome > 0 ? `${consumptionRatio}% of income` : 'Period outflows',
-      savings: formatInrAmount(periodSavings),
-      savingsRate: `${savingsRateNum}%`,
-      savingsType: periodSavings >= 0 ? 'positive' : 'negative',
-      savingsSubtext: `${formatInrAmount(metrics.totalAmountSaved, { showSign: 'never' })} in goals`,
+      savings: formatInrAmount(metrics.totalAmountSaved, { showSign: 'never' }),
+      savingsRate: `${metrics.overallGoalCompletionPercent}%`,
+      savingsType: metrics.totalAmountSaved > 0 ? 'positive' : 'neutral',
+      savingsLabel: 'of goal target',
+      savingsSubtext: hasSavingsGoals
+        ? `Target: ${formatInrAmount(metrics.totalSavingsTarget, { showSign: 'never' })}`
+        : 'No savings goals yet',
     }
   }, [metrics, BUDGET_PERIODS, selectedPeriodId, transactions])
 
