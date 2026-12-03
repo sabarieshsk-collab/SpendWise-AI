@@ -12,6 +12,7 @@ import {
   Trash2,
 } from 'lucide-react'
 import { Button } from '../ui/Button'
+import { formatTransactionAmount } from '../../utils/formatters'
 
 export const TransactionDetailModal = ({
   isOpen,
@@ -59,11 +60,11 @@ export const TransactionDetailModal = ({
             {transaction.type} Transaction
           </span>
           <div
-            className={`text-3xl font-extrabold tracking-tight ${
-              isIncome ? 'text-success' : 'text-text-primary'
+            className={`text-3xl font-extrabold tracking-tight tabular-nums ${
+              isIncome ? 'text-success' : 'text-danger'
             }`}
           >
-            {isIncome ? '+' : '-'}₹{transaction.amount.toLocaleString('en-IN')}
+            {formatTransactionAmount(transaction.amount, transaction.type)}
           </div>
           <p className="text-sm font-semibold text-text-primary pt-1">{transaction.description}</p>
         </div>

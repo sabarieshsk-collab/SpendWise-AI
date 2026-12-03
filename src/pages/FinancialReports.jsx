@@ -2,6 +2,7 @@ import React, { useMemo } from 'react'
 import { BarChart3, Download, ArrowDownLeft, ArrowUpRight, PiggyBank, Landmark } from 'lucide-react'
 import { Button } from '../components/ui/Button'
 import { useFinance } from '../context'
+import { formatInrAmount } from '../utils/formatters'
 
 export const FinancialReports = () => {
   const {
@@ -123,7 +124,7 @@ export const FinancialReports = () => {
             <PiggyBank className="w-4 h-4 text-emerald-400" />
           </div>
           <p className={`text-xl font-extrabold ${periodSavings >= 0 ? 'text-success' : 'text-danger'}`}>
-            ₹{periodSavings.toLocaleString('en-IN')}
+            {formatInrAmount(periodSavings)}
           </p>
         </div>
         <div className="rounded-2xl bg-card border border-border p-4 space-y-1">

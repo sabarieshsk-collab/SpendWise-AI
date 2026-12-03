@@ -2,13 +2,36 @@
 import mongoose from 'mongoose'
 import dns from 'node:dns'
 
-// Prefer the OS default DNS resolver; allow optional override via DNS_SERVERS env var
-if (process.env.DNS_SERVERS) {
-  const customServers = process.env.DNS_SERVERS.split(',')
-    .map((s) => s.trim())
-    .filter(Boolean)
-  if (customServers.length > 0) {
-    dns.setServers(customServers)
+const DEFAULT_FALLBACK_DNS_SERVERS = ['8.8.8.8', '8.8.4.4']
+const LOOPBACK_DNS_HOSTS = new Set(['127.0.0.1', '::1'])
+
+/**
+ * Configures DNS servers for SRV lookups inside connectDB() (after dotenv.config() has run).
+ * Honors explicit DNS_SERVERS if provided, and falls back to public DNS when Node's c-ares
+ * resolver on Windows defaults to loopback (127.0.0.1) with no local DNS service running.
+ */
+const configureDnsForMongo = (uri) => {
+  if (process.env.DNS_SERVERS) {
+    const customServers = process.env.DNS_SERVERS.split(',')
+      .map((s) => s.trim())
+      .filter(Boolean)
+    if (customServers.length > 0) {
+      dns.setServers(customServers)
+      return
+    }
+  }
+
+  if (typeof uri === 'string' && uri.startsWith('mongodb+srv://')) {
+    const currentServers = dns.getServers()
+    const onlyLoopback =
+      currentServers.length === 0 || currentServers.every((s) => LOOPBACK_DNS_HOSTS.has(s))
+
+    if (onlyLoopback) {
+      dns.setServers(DEFAULT_FALLBACK_DNS_SERVERS)
+      console.warn(
+        `[SpendWise Database] Node.js DNS resolver defaulted to loopback (${currentServers.join(', ') || 'none'}); using fallback DNS servers (${DEFAULT_FALLBACK_DNS_SERVERS.join(', ')}) for mongodb+srv:// lookup.`
+      )
+    }
   }
 }
 
@@ -53,6 +76,7 @@ export const connectDB = async () => {
   }
 
   try {
+    configureDnsForMongo(uri)
     const conn = await mongoose.connect(uri, {
       serverSelectionTimeoutMS: 5000,
     })

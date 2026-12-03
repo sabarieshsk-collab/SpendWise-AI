@@ -36,8 +36,18 @@ const parsedOrigins = rawOrigins
   .map((o) => o.trim().replace(/\/$/, ''))
   .filter(Boolean)
 
-if (process.env.NODE_ENV !== 'production' && !parsedOrigins.includes('http://localhost:3000')) {
-  parsedOrigins.push('http://localhost:3000')
+if (process.env.NODE_ENV !== 'production') {
+  const localDevOrigins = [
+    'http://localhost:3000',
+    'http://127.0.0.1:3000',
+    'http://localhost:5173',
+    'http://127.0.0.1:5173',
+  ]
+  for (const devOrigin of localDevOrigins) {
+    if (!parsedOrigins.includes(devOrigin)) {
+      parsedOrigins.push(devOrigin)
+    }
+  }
 }
 
 const ALLOWED_ORIGINS = Array.from(

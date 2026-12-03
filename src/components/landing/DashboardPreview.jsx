@@ -39,7 +39,7 @@ const recentTransactions = [
     id: 2,
     title: 'Supermarket & Groceries',
     category: 'Essential',
-    amount: '-₹3,450',
+    amount: '₹3,450',
     type: 'expense',
     date: 'Today',
   },
@@ -47,7 +47,7 @@ const recentTransactions = [
     id: 3,
     title: 'Cloud & Entertainment Pack',
     category: 'Subscription',
-    amount: '-₹899',
+    amount: '₹899',
     type: 'expense',
     date: 'Yesterday',
   },
@@ -203,8 +203,8 @@ export const DashboardPreview = () => {
                   <p className="text-[10px] text-text-muted">{tx.date} • {tx.category}</p>
                 </div>
                 <span
-                  className={`font-semibold shrink-0 ${
-                    tx.type === 'income' ? 'text-success' : 'text-text-primary'
+                  className={`font-semibold shrink-0 tabular-nums ${
+                    tx.type === 'income' ? 'text-success' : 'text-danger'
                   }`}
                 >
                   {tx.amount}

@@ -12,6 +12,7 @@ import {
 } from 'recharts'
 import { BarChart3 } from 'lucide-react'
 import { useFinance, useTheme } from '../../context'
+import { formatInrAmount } from '../../utils/formatters'
 
 export const IncomeExpenseChart = () => {
   const { transactions, BUDGET_PERIODS } = useFinance()
@@ -72,7 +73,7 @@ export const IncomeExpenseChart = () => {
           <div className="flex items-center justify-between gap-5 pt-1 border-t border-border/60">
             <span className="text-text-secondary">Net</span>
             <span className="font-semibold text-text-primary tabular-nums">
-              ₹{netSavings.toLocaleString('en-IN')}
+              {formatInrAmount(netSavings)}
             </span>
           </div>
         </div>

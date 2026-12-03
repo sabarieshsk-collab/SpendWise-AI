@@ -85,9 +85,9 @@ export const SummaryCards = ({ data }) => {
               </div>
 
               <div
-                className={`font-serif tracking-tight text-text-primary tabular-nums ${
-                  isFirst ? 'text-3xl' : 'text-2xl'
-                }`}
+                className={`font-serif tracking-tight tabular-nums ${
+                  card.id === 'income' ? 'text-success' : 'text-text-primary'
+                } ${isFirst ? 'text-3xl' : 'text-2xl'}`}
               >
                 {card.amount}
               </div>

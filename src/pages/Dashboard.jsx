@@ -12,6 +12,7 @@ import AddTransactionModal from '../components/dashboard/AddTransactionModal'
 import LoadingState from '../components/ui/LoadingState'
 import { AlertCircle, RefreshCw } from 'lucide-react'
 import { useFinance } from '../context'
+import { formatInrAmount } from '../utils/formatters'
 
 const formatPctChange = (current, previous) => {
   if (!previous || previous <= 0) return { label: '—', type: 'neutral' }
@@ -84,24 +85,24 @@ export const Dashboard = () => {
         : 0
 
     return {
-      balance: `₹${metrics.netCashFlow.toLocaleString('en-IN')}`,
+      balance: formatInrAmount(metrics.netCashFlow),
       balanceBadge: metrics.netCashFlow >= 0 ? 'Positive' : 'Deficit',
       balanceType: metrics.netCashFlow >= 0 ? 'positive' : 'negative',
       balanceLabel: 'all-time net',
       balanceSubtext: `${metrics.totalTransactions} transactions`,
-      income: `₹${metrics.periodIncome.toLocaleString('en-IN')}`,
+      income: formatInrAmount(metrics.periodIncome, { showSign: 'never' }),
       incomeChange: incomeMoM.label,
       incomeChangeType: incomeMoM.type,
       incomeSubtext: 'Period inflows',
-      expenses: `₹${metrics.periodExpenses.toLocaleString('en-IN')}`,
+      expenses: formatInrAmount(metrics.periodExpenses, { showSign: 'never' }),
       expenseChange: expenseMoM.label,
       expenseChangeType,
       expenseSubtext:
         metrics.periodIncome > 0 ? `${consumptionRatio}% of income` : 'Period outflows',
-      savings: `₹${periodSavings.toLocaleString('en-IN')}`,
+      savings: formatInrAmount(periodSavings),
       savingsRate: `${savingsRateNum}%`,
       savingsType: periodSavings >= 0 ? 'positive' : 'negative',
-      savingsSubtext: `₹${metrics.totalAmountSaved.toLocaleString('en-IN')} in goals`,
+      savingsSubtext: `${formatInrAmount(metrics.totalAmountSaved, { showSign: 'never' })} in goals`,
     }
   }, [metrics, BUDGET_PERIODS, selectedPeriodId, transactions])
 

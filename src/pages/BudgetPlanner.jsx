@@ -31,6 +31,7 @@ import CreateBudgetModal from '../components/budget/CreateBudgetModal'
 import DeleteBudgetConfirmModal from '../components/budget/DeleteBudgetConfirmModal'
 import BudgetAnalyticsCharts from '../components/budget/BudgetAnalyticsCharts'
 import TransactionModal from '../components/transactions/TransactionModal'
+import { formatInrAmount } from '../utils/formatters'
 
 const CATEGORY_ICONS = {
   Food: Utensils,
@@ -243,7 +244,7 @@ export const BudgetPlanner = () => {
               remainingBudget >= 0 ? 'text-success' : 'text-danger'
             }`}
           >
-            {remainingBudget >= 0 ? '+' : ''}₹{remainingBudget.toLocaleString('en-IN')}
+            {formatInrAmount(remainingBudget, { showSign: 'always' })}
           </div>
           <p className="text-[10px] text-text-muted">Available until period closes</p>
         </div>
@@ -391,7 +392,7 @@ export const BudgetPlanner = () => {
                           item.remaining >= 0 ? 'text-success' : 'text-danger'
                         }`}
                       >
-                        {item.remaining >= 0 ? '+' : ''}₹{item.remaining.toLocaleString('en-IN')}
+                        {formatInrAmount(item.remaining, { showSign: 'always' })}
                       </span>
                     </div>
                   </div>

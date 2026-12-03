@@ -1,5 +1,6 @@
 import React, { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { formatTransactionAmount } from '../../utils/formatters'
 import {
   Receipt,
   ArrowDownLeft,
@@ -123,11 +124,11 @@ export const RecentTransactionsTable = ({ transactions = [] }) => {
 
                 <div>
                   <span
-                    className={`text-xs sm:text-sm font-bold block ${
-                      tx.type === 'income' ? 'text-success' : 'text-text-primary'
+                    className={`text-xs sm:text-sm font-bold block tabular-nums ${
+                      tx.type === 'income' ? 'text-success' : 'text-danger'
                     }`}
                   >
-                    {tx.type === 'income' ? '+' : '-'}₹{tx.amount.toLocaleString('en-IN')}
+                    {formatTransactionAmount(tx.amount, tx.type)}
                   </span>
                   <span className="text-[9px] text-text-muted capitalize block">
                     {tx.type}

@@ -5,6 +5,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import errorHandler from '../src/middleware/errorHandler.js';
 import authRoutes from '../src/routes/authRoutes.js';
+import financeRoutes from '../src/routes/financeRoutes.js';
 
 const buildCorsAllowlist = (frontendOrigin, allowedOriginsEnv, nodeEnv = 'development') => {
   const raw = [frontendOrigin, allowedOriginsEnv].filter(Boolean).join(',');
@@ -12,8 +13,17 @@ const buildCorsAllowlist = (frontendOrigin, allowedOriginsEnv, nodeEnv = 'develo
     .split(',')
     .map((o) => o.trim().replace(/\/$/, ''))
     .filter(Boolean);
-  if (nodeEnv !== 'production' && !list.includes('http://localhost:3000')) {
-    list.push('http://localhost:3000');
+  if (nodeEnv !== 'production') {
+    for (const devOrigin of [
+      'http://localhost:3000',
+      'http://127.0.0.1:3000',
+      'http://localhost:5173',
+      'http://127.0.0.1:5173',
+    ]) {
+      if (!list.includes(devOrigin)) {
+        list.push(devOrigin);
+      }
+    }
   }
   return Array.from(new Set(list.length > 0 ? list : ['http://localhost:3000']));
 };
@@ -48,6 +58,7 @@ test('CORS Origin Enforcement & Preflight Test Suite', async (t) => {
   app.use(cookieParser());
   app.get('/api/health', (req, res) => res.status(200).json({ status: 'ok' }));
   app.use('/api/auth', authRoutes);
+  app.use('/api/finance', financeRoutes);
   app.use(errorHandler);
 
   const server = app.listen(0);
@@ -111,5 +122,32 @@ test('CORS Origin Enforcement & Preflight Test Suite', async (t) => {
     const data = await res.json();
     assert.equal(data.success, false);
     assert.ok(data.error.includes('CORS policy'));
+  });
+
+  await t.test('Allows PUT /api/finance preflight and requests from local dev origins (reaches auth 401, not CORS 403)', async () => {
+    const devOrigins = ['http://localhost:3000', 'http://127.0.0.1:3000', 'http://localhost:5173'];
+    for (const origin of devOrigins) {
+      const preflight = await fetch(`${baseUrl}/api/finance`, {
+        method: 'OPTIONS',
+        headers: {
+          Origin: origin,
+          'Access-Control-Request-Method': 'PUT',
+          'Access-Control-Request-Headers': 'Content-Type'
+        }
+      });
+      assert.ok(preflight.status === 204 || preflight.status === 200);
+      assert.equal(preflight.headers.get('access-control-allow-origin'), origin);
+      assert.equal(preflight.headers.get('access-control-allow-credentials'), 'true');
+
+      const putRes = await fetch(`${baseUrl}/api/finance`, {
+        method: 'PUT',
+        headers: {
+          Origin: origin,
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({ transactions: [] })
+      });
+      assert.equal(putRes.status, 401, `Expected 401 auth rejection (not 403 CORS) for ${origin}`);
+    }
   });
 });

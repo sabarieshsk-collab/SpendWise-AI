@@ -32,7 +32,9 @@ export const getFinance = async () => {
     const data = await parseJsonSafe(response);
 
     if (!response.ok) {
-        const error = new Error(data.message || `Failed to fetch financial data (HTTP ${response.status}).`);
+        const error = new Error(
+            data.message || data.error || `Failed to fetch financial data (HTTP ${response.status}).`
+        );
         error.status = response.status;
         throw error;
     }
@@ -62,7 +64,9 @@ export const updateFinance = async (financeData, options = {}) => {
     const data = await parseJsonSafe(response);
 
     if (!response.ok) {
-        const error = new Error(data.message || `Failed to save financial data (HTTP ${response.status}).`);
+        const error = new Error(
+            data.message || data.error || `Failed to save financial data (HTTP ${response.status}).`
+        );
         error.status = response.status;
         throw error;
     }

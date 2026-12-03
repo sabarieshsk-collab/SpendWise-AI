@@ -23,6 +23,7 @@ import { useFinance, EXPENSE_CATEGORIES, INCOME_CATEGORIES, PAYMENT_METHODS } fr
 import TransactionModal from '../components/transactions/TransactionModal'
 import DeleteConfirmModal from '../components/transactions/DeleteConfirmModal'
 import TransactionDetailModal from '../components/transactions/TransactionDetailModal'
+import { formatInrAmount, formatTransactionAmount } from '../utils/formatters'
 
 export const Transactions = () => {
   const { transactions, metrics, addTransaction, deleteTransaction, updateTransaction } = useFinance()
@@ -232,7 +233,7 @@ export const Transactions = () => {
             </span>
           </div>
           <div className="text-2xl font-extrabold text-success tracking-tight">
-            +₹{activeMetrics.income.toLocaleString('en-IN')}
+            {formatTransactionAmount(activeMetrics.income, 'income')}
           </div>
           <p className="text-[10px] text-text-muted">Calculated from filtered records</p>
         </div>
@@ -246,7 +247,7 @@ export const Transactions = () => {
             </span>
           </div>
           <div className="text-2xl font-extrabold text-text-primary tracking-tight">
-            ₹{activeMetrics.expenses.toLocaleString('en-IN')}
+            {formatInrAmount(activeMetrics.expenses, { showSign: 'never' })}
           </div>
           <p className="text-[10px] text-text-muted">Current period outlays</p>
         </div>
@@ -264,7 +265,7 @@ export const Transactions = () => {
               activeMetrics.net >= 0 ? 'text-secondary' : 'text-danger'
             }`}
           >
-            {activeMetrics.net >= 0 ? '+' : ''}₹{activeMetrics.net.toLocaleString('en-IN')}
+            {formatInrAmount(activeMetrics.net)}
           </div>
           <p className="text-[10px] text-text-muted">Inflow vs outflow surplus</p>
         </div>
@@ -504,11 +505,11 @@ export const Transactions = () => {
                     {/* Amount */}
                     <td className="py-3 px-4 text-right whitespace-nowrap">
                       <span
-                        className={`font-extrabold text-sm ${
-                          tx.type === 'income' ? 'text-success' : 'text-text-primary'
+                        className={`font-extrabold text-sm tabular-nums ${
+                          tx.type === 'income' ? 'text-success' : 'text-danger'
                         }`}
                       >
-                        {tx.type === 'income' ? '+' : '-'}₹{tx.amount.toLocaleString('en-IN')}
+                        {formatTransactionAmount(tx.amount, tx.type)}
                       </span>
                     </td>
 
