@@ -79,9 +79,10 @@ export const Dashboard = () => {
         : 0
 
     const hasSavingsGoals = metrics.totalSavingsTarget > 0 || metrics.totalAmountSaved > 0
+    const totalBalance = Math.max(0, metrics.totalIncome - metrics.totalExpenses)
 
     return {
-      balance: formatInrAmount(metrics.netCashFlow),
+      balance: formatInrAmount(totalBalance, { showSign: 'never' }),
       balanceBadge: metrics.netCashFlow >= 0 ? 'Positive' : 'Deficit',
       balanceType: metrics.netCashFlow >= 0 ? 'positive' : 'negative',
       balanceLabel: 'all-time net',
